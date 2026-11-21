@@ -203,13 +203,17 @@ def formatted_docstring(
         # TODO: fail properly here and catch possible exceptions in callers.
         return []
     color = func_for_letter(config.color_scheme["comment"])
-    return functools.reduce(operator.iadd, (
+    return functools.reduce(
+        operator.iadd,
+        (
             [
                 color(x)
                 for x in (display_linize(line, columns) if line else [fmtstr("")])
             ]
             for line in docstring.split("\n")
-        ), [])
+        ),
+        [],
+    )
 
 
 def paint_infobox(
