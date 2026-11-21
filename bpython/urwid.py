@@ -37,7 +37,15 @@ import time
 from argparse import _ArgumentGroup
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from types import FrameType
-from typing import TYPE_CHECKING, Any, Literal, TypeAlias, TypedDict, Unpack, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    TypeAlias,
+    TypedDict,
+    Unpack,
+    cast,
+)
 
 import greenlet
 import urwid
@@ -139,7 +147,8 @@ class StatusbarEdit(urwid.Edit):
         self.single = False
         super().__init__(caption, edit_text, **kwargs)
 
-    def keypress(self, size: tuple[int], key: str) -> str | None:
+    def keypress(self, size: WidgetSize, key: str) -> str | None:
+        assert len(size) == 1
         if self.single:
             urwid.emit_signal(self, "prompt_enter", self, key)
         elif key == "esc":
@@ -383,8 +392,9 @@ class BPythonEdit(urwid.Edit):
         return super().get_cursor_coords(size)
 
     def render(
-        self, size: tuple[int], focus: bool = False
+        self, size: WidgetSize, focus: bool = False
     ) -> urwid.TextCanvas | urwid.CompositeCanvas:
+        assert len(size) == 1
         # XXX I do not want to have to do this, but listbox gets confused
         # if I do not (getting None out of get_cursor_coords because
         # we just became unselectable, then having this render a cursor)
@@ -408,7 +418,8 @@ class BPythonEdit(urwid.Edit):
             return super().move_cursor_to_coords(size, x, y)
         return False
 
-    def keypress(self, size: tuple[int], key: str) -> str | None:
+    def keypress(self, size: WidgetSize, key: str) -> str | None:
+        assert len(size) == 1
         if urwid.command_map[key] in ("cursor up", "cursor down"):
             # Do not handle up/down arrow, leave them for the repl.
             return key
@@ -456,13 +467,14 @@ class BPythonEdit(urwid.Edit):
 
     def mouse_event(
         self,
-        size: tuple[int],
+        size: WidgetSize,
         event: str,
         button: int,
         col: int,
         row: int,
         focus: bool,
     ) -> bool | None:
+        assert len(size) == 1
         self._bpy_may_move_cursor = True
         try:
             return super().mouse_event(size, event, button, col, row, focus)

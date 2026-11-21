@@ -53,7 +53,7 @@ default_colors = {
 }
 
 
-class BPythonFormatter(Formatter[str]):
+class BPythonFormatter(Formatter[Any]):
     """This is subclassed from the custom formatter for bpython.  Its format()
     method receives the tokensource and outfile params passed to it from the
     Pygments highlight() method and slops them into the appropriate format

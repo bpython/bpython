@@ -25,7 +25,7 @@
 # get the exact behaviour I wanted, thanks Pygments.:)
 
 from collections.abc import Iterable, Mapping
-from typing import TextIO, TypedDict, Unpack
+from typing import TYPE_CHECKING, TypedDict, Unpack
 
 from pygments.formatter import Formatter
 from pygments.style import Style
@@ -43,6 +43,9 @@ from pygments.token import (
     Whitespace,
     _TokenType,
 )
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 """These format strings are pretty ugly.
 \x01 represents a colour marker, which
@@ -125,7 +128,7 @@ class BPythonFormatter(Formatter[str]):
     def format(
         self,
         tokensource: Iterable[tuple[_TokenType, str]],
-        outfile: TextIO,
+        outfile: "SupportsWrite[str]",
     ) -> None:
         o: str = ""
         for token, text in tokensource:
