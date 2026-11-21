@@ -64,7 +64,7 @@ module = ["jedi", "urwid", "twisted.*"]
 ignore_missing_imports = true
 
 [tool.ruff]
-exclude = ["bpython/test/fodder", "stubs"]
+exclude = ["bpython/test", "stubs", "setup.py"]
 
 [tool.black]
 line-length = 80

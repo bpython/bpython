@@ -6,7 +6,7 @@ based on http://www.bigsmoke.us/readline/shortcuts"""
 
 import inspect
 from collections.abc import Callable
-from typing import Protocol, TypeAlias, TypedDict, TypeVar, Unpack, cast
+from typing import ClassVar, Protocol, TypeAlias, TypedDict, TypeVar, Unpack, cast
 
 from ..config import Config
 from ..lazyre import LazyReCompile
@@ -39,7 +39,7 @@ getargspec = lambda func: inspect.signature(func).parameters
 
 
 class AbstractEdits:
-    default_kwargs: EditArguments = {
+    default_kwargs: ClassVar[EditArguments] = {
         "line": "hello world",
         "cursor_offset": 5,
         "cut_buffer": "there",
@@ -66,8 +66,7 @@ class AbstractEdits:
         if len(r) == 2:
             if hasattr(func, "kills"):
                 raise ValueError(
-                    f"function {func!r} returns two values, but has a "
-                    "kills attribute"
+                    f"function {func!r} returns two values, but has a kills attribute"
                 )
             self.simple_edits[key] = cast(SimpleEdit, func)
         elif len(r) == 3:

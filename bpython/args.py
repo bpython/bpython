@@ -21,10 +21,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-# To gradually migrate to mypy we aren't setting these globally yet
-# mypy: disallow_untyped_defs=True
-# mypy: disallow_untyped_calls=True
-
 """
 Module to handle command line argument parsing, for all front-ends.
 """
@@ -234,11 +230,10 @@ def parse(
         log_version(jedi, "jedi")
     except ImportError:
         logger.info("jedi: not available")
-    try:
-        import watchdog
 
+    if importlib.util.find_spec("watchdog") is not None:
         logger.info("watchdog: available")
-    except ImportError:
+    else:
         logger.info("watchdog: not available")
 
     logger.info("environment:")

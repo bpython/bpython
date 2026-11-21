@@ -160,7 +160,7 @@ class CodeRunner:
 
         logger.debug("request received from code was %r", request)
         if not isinstance(request, RequestFromCodeRunner):
-            raise ValueError(f"Not a valid value from code greenlet: {request!r}")
+            raise TypeError(f"Not a valid value from code greenlet: {request!r}")
         if isinstance(request, (Wait, Refresh)):
             self.code_is_waiting = True
             if isinstance(request, Refresh):

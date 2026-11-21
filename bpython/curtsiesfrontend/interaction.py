@@ -153,22 +153,22 @@ class StatusBar(Interaction):
         return bool(self.current_line)
 
     # interaction interface - should be called from other greenlets
-    def notify(self, msg: str, n: float = 3.0, wait_for_keypress: bool = False) -> None:
+    def notify(self, s: str, n: float = 3.0, wait_for_keypress: bool = False) -> None:
         self.request_context = greenlet.getcurrent()
         self.message_time = n
-        self.message(msg, schedule_refresh=wait_for_keypress)
+        self.message(s, schedule_refresh=wait_for_keypress)
         self.waiting_for_refresh = True
         self.request_refresh()
-        self.main_context.switch(msg)
+        self.main_context.switch(s)
 
     # below really ought to be called from greenlets other than main because
     # they block
-    def confirm(self, q: str) -> bool:
+    def confirm(self, s: str) -> bool:
         """Expected to return True or False, given question prompt q"""
         self.request_context = greenlet.getcurrent()
-        self.prompt = q
+        self.prompt = s
         self.in_confirm = True
-        return cast(bool, self.main_context.switch(q))
+        return cast(bool, self.main_context.switch(s))
 
     def file_prompt(self, s: str) -> str | None:
         """Expected to return a file name, given"""

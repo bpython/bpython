@@ -188,9 +188,11 @@ class History:
         self.saved_line = ""
 
     def load(self, filename: Path, encoding: str) -> None:
-        with open(filename, encoding=encoding, errors="ignore") as hfile:
-            with FileLock(hfile, filename=str(filename)):
-                self.entries = self.load_from(hfile)
+        with (
+            open(filename, encoding=encoding, errors="ignore") as hfile,
+            FileLock(hfile, filename=str(filename)),
+        ):
+            self.entries = self.load_from(hfile)
 
     def load_from(self, fd: TextIO) -> list[str]:
         entries: list[str] = []
@@ -204,9 +206,11 @@ class History:
             os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
             stat.S_IRUSR | stat.S_IWUSR,
         )
-        with open(fd, "w", encoding=encoding, errors="ignore") as hfile:
-            with FileLock(hfile, filename=str(filename)):
-                self.save_to(hfile, self.entries, lines)
+        with (
+            open(fd, "w", encoding=encoding, errors="ignore") as hfile,
+            FileLock(hfile, filename=str(filename)),
+        ):
+            self.save_to(hfile, self.entries, lines)
 
     def save_to(
         self, fd: TextIO, entries: list[str] | None = None, lines: int = 0
@@ -227,19 +231,21 @@ class History:
                 os.O_APPEND | os.O_RDWR | os.O_CREAT,
                 stat.S_IRUSR | stat.S_IWUSR,
             )
-            with open(fd, "a+", encoding=encoding, errors="ignore") as hfile:
-                with FileLock(hfile, filename=str(filename)):
-                    # read entries
-                    hfile.seek(0, os.SEEK_SET)
-                    entries = self.load_from(hfile)
-                    self.append_to(entries, s)
+            with (
+                open(fd, "a+", encoding=encoding, errors="ignore") as hfile,
+                FileLock(hfile, filename=str(filename)),
+            ):
+                # read entries
+                hfile.seek(0, os.SEEK_SET)
+                entries = self.load_from(hfile)
+                self.append_to(entries, s)
 
-                    # write new entries
-                    hfile.seek(0, os.SEEK_SET)
-                    hfile.truncate()
-                    self.save_to(hfile, entries, self.hist_size)
+                # write new entries
+                hfile.seek(0, os.SEEK_SET)
+                hfile.truncate()
+                self.save_to(hfile, entries, self.hist_size)
 
-                    self.entries = entries
+                self.entries = entries
         except OSError as err:
             raise RuntimeError(
                 f"Error occurred while writing to file {filename} ({err.strerror})"

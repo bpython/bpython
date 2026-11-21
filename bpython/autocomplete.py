@@ -21,10 +21,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-# To gradually migrate to mypy we aren't setting these globally yet
-# mypy: disallow_untyped_defs=True
-# mypy: disallow_untyped_calls=True
-
 import abc
 import builtins
 import glob
@@ -187,7 +183,11 @@ def _few_enough_underscores(current: str, match: str) -> bool:
     if current is __, True regardless of match
     otherwise True if match does not start with any underscore
     """
-    if current.startswith("__") or current.startswith("_") and not match.startswith("__"):
+    if (
+        current.startswith("__")
+        or current.startswith("_")
+        and not match.startswith("__")
+    ):
         return True
     return not match.startswith("_")
 
@@ -373,11 +373,11 @@ class FilenameCompletion(BaseCompletionType):
     def locate(self, cursor_offset: int, line: str) -> LinePart | None:
         return lineparts.current_string(cursor_offset, line)
 
-    def format(self, filename: str) -> str:
-        if os.sep in filename[:-1]:
-            return filename[filename.rindex(os.sep, 0, -1) + 1 :]
+    def format(self, word: str) -> str:
+        if os.sep in word[:-1]:
+            return word[word.rindex(os.sep, 0, -1) + 1 :]
         else:
-            return filename
+            return word
 
 
 class AttrCompletion(BaseCompletionType):
@@ -753,7 +753,7 @@ def get_completer(
                 current_block=current_block,
                 complete_magic_methods=complete_magic_methods,
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # Instead of crashing the UI, log exceptions from autocompleters.
             logger.debug(
                 "Completer %r failed with unhandled exception: %s", completer, e

@@ -615,7 +615,7 @@ class BaseRepl(Repl):
         if self.watcher:
             meta_path: list[MetaPathFinderProtocol] = []
             for finder in sys.meta_path:
-                meta_path.append(ImportFinder(self.watcher, finder))
+                meta_path.append(ImportFinder(self.watcher, finder))  # type: ignore
             sys.meta_path = meta_path
 
         sitefix.monkeypatch_quit()
@@ -904,11 +904,13 @@ class BaseRepl(Repl):
         If there is no same character underneath the cursor, the
         character will be printed/appended to the line
         """
-        if self.config.brackets_completion:
-            if self.cursor_offset < len(self._current_line):
-                if self._current_line[self.cursor_offset] == e:
-                    self.cursor_offset += 1
-                    return
+        if (
+            self.config.brackets_completion
+            and self.cursor_offset < len(self._current_line)
+            and self._current_line[self.cursor_offset] == e
+        ):
+            self.cursor_offset += 1
+            return
         self.add_normal_character(e)
 
     def get_last_word(self) -> None:
@@ -1040,10 +1042,11 @@ class BaseRepl(Repl):
             self._cursor_offset, self._current_line = cursor_and_line
             # using _current_line so we don't trigger a completion reset
             self.list_win_visible = True
-        if self.config.brackets_completion:
+        if self.config.brackets_completion and self.is_completion_callable(
+            self._current_line
+        ):
             # appends closing char pair if completion is a callable
-            if self.is_completion_callable(self._current_line):
-                self._current_line = self.append_closing_character(self._current_line)
+            self._current_line = self.append_closing_character(self._current_line)
 
     def is_completion_callable(self, completion: str) -> bool:
         """Checks whether given completion is callable (e.x. function)"""
@@ -1265,11 +1268,15 @@ class BaseRepl(Repl):
         indent = len(line) - len(line.lstrip(" "))
         if line.endswith(":"):
             indent = max(0, indent + self.config.tab_length)
-        elif line and line.count(" ") == len(line) or (
+        elif (
             line
-            and ":" not in line
-            and line.strip().startswith(
-                ("return", "pass", "...", "raise", "yield", "break", "continue")
+            and line.count(" ") == len(line)
+            or (
+                line
+                and ":" not in line
+                and line.strip().startswith(
+                    ("return", "pass", "...", "raise", "yield", "break", "continue")
+                )
             )
         ):
             indent = max(0, indent - self.config.tab_length)
@@ -1406,10 +1413,14 @@ class BaseRepl(Repl):
                 )
             )
             self.display_lines.extend(
-                functools.reduce(operator.iadd, (
+                functools.reduce(
+                    operator.iadd,
+                    (
                         paint.display_linize(line, self.width, blank_line=True)
                         for line in lines[1:-1]
-                    ), [])
+                    ),
+                    [],
+                )
             )
             # These can be FmtStrs, but self.all_logical_lines only wants strings
             for line in itertools.chain((self.current_stdouterr_line,), lines[1:-1]):
@@ -1480,8 +1491,7 @@ class BaseRepl(Repl):
             display_line = (
                 more(self.ps2) if lines else prompt(self.ps1)
             ) + display_line
-            for line in paint.display_linize(display_line, self.width):
-                lines.append(line)
+            lines += paint.display_linize(display_line, self.width)
         return lines
 
     @property

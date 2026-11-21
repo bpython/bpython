@@ -158,11 +158,14 @@ class Interpreter(code.InteractiveInterpreter):
         exc_type, value, sys.last_traceback = sys.exc_info()
         sys.last_type = exc_type
         sys.last_value = value
-        if filename and isinstance(value, SyntaxError):
+        if (
+            filename
+            and isinstance(value, SyntaxError)
+            and self.bpython_input_re.match(filename)
+        ):
             # Hide the linecache identifier without rebuilding the exception:
             # compiler errors can have location attributes but only one arg.
-            if self.bpython_input_re.match(filename):
-                value.filename = "<input>"
+            value.filename = "<input>"
         exc_formatted = traceback.format_exception_only(exc_type, value)
         self.writetb(exc_formatted)
 
@@ -679,7 +682,7 @@ class Repl(metaclass=abc.ABCMeta):
 
                 if class_f:
                     f = class_f
-        except Exception:
+        except Exception:  # noqa: BLE001
             # another case of needing to catch every kind of error
             # since user code is run in the case of descriptors
             # XXX: Make sure you raise here if you're debugging the completion

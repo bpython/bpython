@@ -40,6 +40,7 @@ from types import FrameType
 from typing import (
     TYPE_CHECKING,
     Any,
+    ClassVar,
     Literal,
     TypeAlias,
     TypedDict,
@@ -182,7 +183,7 @@ class Statusbar:
     The "widget" attribute is an urwid widget.
     """
 
-    signals = ["prompt_result"]
+    signals: ClassVar[list[str]] = ["prompt_result"]
 
     def __init__(
         self,
@@ -313,7 +314,7 @@ class BPythonEdit(urwid.Edit):
     - an "edit-pos-changed" signal is emitted when edit_pos changes.
     """
 
-    signals = ["edit-pos-changed"]
+    signals: ClassVar[list[str]] = ["edit-pos-changed"]
 
     def __init__(
         self,
@@ -621,7 +622,7 @@ class URWIDInteraction(repl.Interaction):
         callback can already start a new prompt."""
 
         if self.callback is not None:
-            raise Exception("Prompt already in progress")
+            raise RuntimeError("Prompt already in progress")
 
         self.callback = callback
         self.statusbar.prompt(s, single=single)

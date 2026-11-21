@@ -26,6 +26,7 @@ import keyword
 import pydoc
 import re
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from types import (
     CodeType,
@@ -38,7 +39,6 @@ from types import (
 )
 from typing import (
     Any,
-    ContextManager,
     Literal,
 )
 
@@ -82,7 +82,7 @@ class FuncProps:
     is_bound_method: bool
 
 
-class AttrCleaner(ContextManager[None]):
+class AttrCleaner(AbstractContextManager[None]):
     """A context manager that tries to make an object not exhibit side-effects
     on attribute lookup.
 
@@ -107,13 +107,13 @@ class AttrCleaner(ContextManager[None]):
         __getattr__ = getattr(type_, "__getattr__", None)
         if __getattr__ is not None:
             try:
-                setattr(type_, "__getattr__", (lambda *_, **__: None))
+                setattr(type_, "__getattr__", (lambda *_, **__: None))  # noqa: B010
             except (TypeError, AttributeError):
                 __getattr__ = None
         __getattribute__ = getattr(type_, "__getattribute__", None)
         if __getattribute__ is not None:
             try:
-                setattr(type_, "__getattribute__", object.__getattribute__)
+                setattr(type_, "__getattribute__", object.__getattribute__)  # noqa: B010
             except (TypeError, AttributeError):
                 # XXX: This happens for e.g. built-in types
                 __getattribute__ = None
@@ -131,9 +131,9 @@ class AttrCleaner(ContextManager[None]):
         __getattribute__, __getattr__ = self._attribs
         # Dark magic:
         if __getattribute__ is not None:
-            setattr(type_, "__getattribute__", __getattribute__)
+            setattr(type_, "__getattribute__", __getattribute__)  # noqa: B010
         if __getattr__ is not None:
-            setattr(type_, "__getattr__", __getattr__)
+            setattr(type_, "__getattr__", __getattr__)  # noqa: B010
         # /Dark magic
         return False
 
@@ -274,7 +274,7 @@ def getfuncprops(func: str, f: Callable[..., Any]) -> FuncProps | None:
     # not take 'self', the latter would:
     try:
         func_name = getattr(f, "__name__", None)
-    except:
+    except:  # noqa: E722
         # if calling foo.__name__ would result in an error
         func_name = None
 
@@ -284,7 +284,7 @@ def getfuncprops(func: str, f: Callable[..., Any]) -> FuncProps | None:
             or (func_name == "__init__" and not func.endswith(".__init__"))
             or (func_name == "__new__" and not func.endswith(".__new__"))
         )
-    except:
+    except:  # noqa: E722
         # if f is a method from a xmlrpclib.Server instance, func_name ==
         # '__init__' throws xmlrpclib.Fault (see #202)
         return None

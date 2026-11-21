@@ -111,7 +111,7 @@ def main():
                 "The program exited via sys.exit(). Exit status: ",
             )
             print(sys.exc_info()[1])
-        except:
+        except:  # noqa: E722
             traceback.print_exc()
             print("Uncaught exception. Entering post mortem debugging.")
             print("Running 'cont' or 'step' will restart the program.")
