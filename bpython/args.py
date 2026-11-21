@@ -72,7 +72,7 @@ def log_version(module: ModuleType, name: str) -> None:
     logger.info("%s: %s", name, module.__version__ if hasattr(module, "__version__") else "unknown version")  # type: ignore
 
 
-Options = tuple[str, str, Callable[[argparse._ArgumentGroup], None]]
+Options = tuple[str, str | None, Callable[[argparse._ArgumentGroup], None]]
 
 
 def parse(

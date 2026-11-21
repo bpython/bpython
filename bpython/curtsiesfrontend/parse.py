@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from typing import TypedDict, cast
 
 from curtsies.formatstring import FmtStr, fmtstr
 from curtsies.termformatconstants import (
@@ -14,6 +14,15 @@ from curtsies.termformatconstants import (
 
 from ..config import COLOR_LETTERS
 from ..lazyre import LazyReCompile
+
+
+class ColorMatch(TypedDict):
+    colormarker: str | None
+    fg: str | None
+    bg: str | None
+    bold: str | bool | None
+    string: str
+
 
 COLORS = CURTSIES_COLORS + ("default",)
 CNAMES = dict(zip(COLOR_LETTERS, COLORS))
@@ -29,7 +38,7 @@ INVERSE_COLORS["default"] = INVERSE_COLORS[CURTSIES_COLORS[0]]
 
 def func_for_letter(
     letter_color_code: str, default: str = "k"
-) -> Callable[..., FmtStr]:
+) -> Callable[[str | FmtStr], FmtStr]:
     """Returns FmtStr constructor for a bpython-style color code"""
     if letter_color_code == "d":
         letter_color_code = default
@@ -62,7 +71,7 @@ def parse(s: str) -> FmtStr:
     )
 
 
-def fs_from_match(d: dict[str, Any]) -> FmtStr:
+def fs_from_match(d: ColorMatch) -> FmtStr:
     atts = {}
     color = "default"
     if d["fg"]:
@@ -101,10 +110,11 @@ peel_off_string_re = LazyReCompile(
 )
 
 
-def peel_off_string(s: str) -> tuple[dict[str, Any], str]:
+def peel_off_string(s: str) -> tuple[ColorMatch, str]:
     m = peel_off_string_re.match(s)
     assert m, repr(s)
-    d = m.groupdict()
-    rest = d["rest"]
-    del d["rest"]
+    groups = m.groupdict()
+    rest = m.group("rest")
+    del groups["rest"]
+    d = cast(ColorMatch, groups)
     return d, rest

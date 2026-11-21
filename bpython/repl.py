@@ -35,16 +35,18 @@ import textwrap
 import time
 import traceback
 from abc import abstractmethod
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import takewhile
 from pathlib import Path
 from types import ModuleType, TracebackType
 from typing import (
-    TYPE_CHECKING,
     Any,
+    TYPE_CHECKING,
     Literal,
+    TypeVar,
     cast,
+    overload,
 )
 
 from pygments.lexers import Python3Lexer
@@ -64,6 +66,8 @@ from .importcompletion import ModuleGatherer
 from .lazyre import LazyReCompile
 from .paste import PasteFailed, PasteHelper, PastePinnwand
 from .patch_linecache import filename_for_console_input
+
+T = TypeVar("T")
 
 
 class RuntimeTimer:
@@ -117,7 +121,7 @@ class Interpreter(code.InteractiveInterpreter):
         traceback.
         """
 
-        self.syntaxerror_callback: Callable | None = None
+        self.syntaxerror_callback: Callable[[], None] | None = None
 
         if locals is None:
             # instead of messing with sys.modules, we should modify sys.modules
@@ -144,7 +148,9 @@ class Interpreter(code.InteractiveInterpreter):
         with self.timer:
             return super().runsource(source, filename, symbol)
 
-    def showsyntaxerror(self, filename: str | None = None, **kwargs) -> None:
+    def showsyntaxerror(
+        self, filename: str | None = None, **kwargs: Any
+    ) -> None:
         """Override the regular handler, the code's copied and pasted from
         code.py, as per showtraceback, but with the syntaxerror callback called
         and the text in a pretty colour."""
@@ -410,7 +416,7 @@ class Repl(metaclass=abc.ABCMeta):
     """
 
     @abc.abstractmethod
-    def reevaluate(self):
+    def reevaluate(self) -> None:
         pass
 
     @abc.abstractmethod
@@ -455,7 +461,8 @@ class Repl(metaclass=abc.ABCMeta):
 
     if TYPE_CHECKING:
         # not actually defined, subclasses must define
-        cpos: int
+        @property
+        def cpos(self) -> int: ...
 
     def __init__(self, interp: Interpreter, config: Config) -> None:
         """Initialise the repl.
@@ -481,11 +488,11 @@ class Repl(metaclass=abc.ABCMeta):
         self.redo_stack: list[str] = []
         self.evaluating = False
         self.matches_iter = MatchesIterator()
-        self.funcprops = None
+        self.funcprops: inspection.FuncProps | None = None
         self.arg_pos: str | int | None = None
-        self.current_func = None
+        self.current_func: Callable[..., Any] | None = None
         self.highlighted_paren: None | (
-            tuple[Any, list[tuple[_TokenType, str]]]
+            tuple[int, list[tuple[_TokenType, str]]]
         ) = None
         self._C: dict[str, int] = {}
         self.prev_block_finished: int = 0
@@ -549,7 +556,7 @@ class Repl(metaclass=abc.ABCMeta):
                 source = f.read()
                 self.interp.runsource(source, filename, "exec")
 
-    def current_string(self, concatenate=False):
+    def current_string(self, concatenate: bool = False) -> str:
         """If the line ends in a string get it, otherwise return ''"""
         tokens = self.tokenize(self.current_line)
         string_tokens = list(
@@ -559,7 +566,7 @@ class Repl(metaclass=abc.ABCMeta):
         )
         if not string_tokens:
             return ""
-        opening = string_tokens.pop()[1]
+        opening: str | None = string_tokens.pop()[1]
         string = list()
         for token, value in reversed(string_tokens):
             if token is Token.Text:
@@ -649,7 +656,7 @@ class Repl(metaclass=abc.ABCMeta):
         except IndexError:
             return None, None
 
-    def get_args(self):
+    def get_args(self) -> bool:
         """Check if an unclosed parenthesis exists, then attempt to get the
         argspec() for it. On success, update self.funcprops,self.arg_pos and
         return True, otherwise set self.funcprops to None and return False"""
@@ -710,7 +717,7 @@ class Repl(metaclass=abc.ABCMeta):
         current name in the current input line. Throw `SourceNotFound` if the
         source cannot be found."""
 
-        obj: Callable | None = self.current_func
+        obj = self.current_func
         try:
             if obj is None:
                 line = self.current_line
@@ -862,7 +869,7 @@ class Repl(metaclass=abc.ABCMeta):
 
         session_output = self.getstdout()
 
-        def process():
+        def process() -> Iterator[str]:
             for line in session_output.split("\n"):
                 if line.startswith(self.ps1):
                     yield line[len(self.ps1) :]
@@ -990,7 +997,7 @@ class Repl(metaclass=abc.ABCMeta):
 
         return more
 
-    def insert_into_history(self, s: str):
+    def insert_into_history(self, s: str) -> None:
         try:
             self.rl_history.append_reload_and_write(
                 s, self.config.hist_file, getpreferredencoding()
@@ -1068,10 +1075,12 @@ class Repl(metaclass=abc.ABCMeta):
         to fix it, unfortunately. I'm sure it's not the only module
         to do it."""
 
-    def close(self):
+    def close(self) -> None:
         """See the flush() method docstring."""
 
-    def tokenize(self, s, newline=False) -> list[tuple[_TokenType, str]]:
+    def tokenize(
+        self, s: str, newline: bool = False
+    ) -> list[tuple[_TokenType, str]]:
         """Tokenizes a line of code, returning pygments tokens
         with side effects/impurities:
         - reads self.cpos to see what parens should be highlighted
@@ -1088,7 +1097,10 @@ class Repl(metaclass=abc.ABCMeta):
         cursor = len(source) - self.cpos
         if self.cpos:
             cursor += 1
-        stack: list[Any] = list()
+        stack: list[
+            tuple[_TokenType, str]
+            | tuple[int, int, list[tuple[_TokenType, str]], str]
+        ] = []
         all_tokens = list(Python3Lexer().get_tokens(source))
         # Unfortunately, Pygments adds a trailing newline and strings with
         # no size, so strip them
@@ -1152,14 +1164,15 @@ class Repl(metaclass=abc.ABCMeta):
                             # here instead of the Parenthesis.UnderCursor
                             # token.
                             line_tokens[-1] = (Parenthesis, value)
-                        lineno, i, tokens, opening = opening
+                        assert len(opening) == 4
+                        lineno, i, tokens, opening_char = opening
                         if lineno == len(self.buffer):
                             highlighted_paren = (lineno, saved_tokens)
-                            line_tokens[i] = (Parenthesis, opening)
+                            line_tokens[i] = (Parenthesis, opening_char)
                         else:
                             highlighted_paren = (lineno, list(tokens))
                             # We need to redraw a line
-                            tokens[i] = (Parenthesis, opening)
+                            tokens[i] = (Parenthesis, opening_char)
                             self.reprint_line(lineno, tokens)
                         search_for_paren = False
                 elif under_cursor:
@@ -1190,15 +1203,15 @@ class Repl(metaclass=abc.ABCMeta):
             else:
                 return text
 
-    def open_in_external_editor(self, filename):
+    def open_in_external_editor(self, filename: str | Path) -> bool:
         editor_args = shlex.split(self.config.editor)
         args = editor_args + [filename]
         return subprocess.call(args) == 0
 
-    def edit_config(self):
+    def edit_config(self) -> bool | None:
         if self.config.config_path is None:
             self.interact.notify("No config file specified.")
-            return
+            return None
 
         if not self.config.config_path.is_file():
             if self.interact.confirm(
@@ -1209,12 +1222,13 @@ class Repl(metaclass=abc.ABCMeta):
                         "bpython", "sample-config"
                     )
                     # Py3  files need unicode
-                    default_config = default_config.decode("ascii")
+                    assert default_config is not None
+                    config_text = default_config.decode("ascii")
                     containing_dir = self.config.config_path.parent
                     if not containing_dir.exists():
                         containing_dir.mkdir(parents=True)
                     with open(self.config.config_path, "w") as f:
-                        f.write(default_config)
+                        f.write(config_text)
                 except OSError as e:
                     self.interact.notify(
                         f"Error writing file '{self.config.config_path}': {e}"
@@ -1230,9 +1244,10 @@ class Repl(metaclass=abc.ABCMeta):
                 )
         except OSError as e:
             self.interact.notify(f"Error editing config file: {e}")
+        return None
 
 
-def next_indentation(line, tab_length) -> int:
+def next_indentation(line: str, tab_length: int) -> int:
     """Given a code line, return the indentation of the next line."""
     line = line.expandtabs(tab_length)
     indentation: int = (len(line) - len(line.lstrip(" "))) // tab_length
@@ -1246,7 +1261,9 @@ def next_indentation(line, tab_length) -> int:
     return indentation
 
 
-def split_lines(tokens):
+def split_lines(
+    tokens: Iterable[tuple[_TokenType, str]],
+) -> Iterator[tuple[_TokenType, str]]:
     for token, value in tokens:
         if not value:
             continue
@@ -1257,32 +1274,48 @@ def split_lines(tokens):
                 yield (Token.Text, newline)
 
 
-def token_is(token_type):
+def token_is(
+    token_type: _TokenType,
+) -> Callable[[tuple[_TokenType, str]], bool]:
     """Return a callable object that returns whether a token is of the
     given type `token_type`."""
 
-    def token_is_type(token):
+    def token_is_type(token: tuple[_TokenType, str]) -> bool:
         """Return whether a token is of a certain type or not."""
-        token = token[0]
-        while token is not token_type and token.parent:
-            token = token.parent
-        return token is token_type
+        kind = token[0]
+        while kind is not token_type and kind.parent:
+            kind = kind.parent
+        return kind is token_type
 
     return token_is_type
 
 
-def token_is_any_of(token_types):
+def token_is_any_of(
+    token_types: Iterable[_TokenType],
+) -> Callable[[tuple[_TokenType, str]], bool]:
     """Return a callable object that returns whether a token is any of the
     given types `token_types`."""
     is_token_types = tuple(map(token_is, token_types))
 
-    def token_is_any_of(token):
+    def token_is_any_of(token: tuple[_TokenType, str]) -> bool:
         return any(check(token) for check in is_token_types)
 
     return token_is_any_of
 
 
-def extract_exit_value(args: tuple[Any, ...]) -> Any:
+@overload
+def extract_exit_value(args: tuple[()]) -> None: ...
+
+
+@overload
+def extract_exit_value(args: tuple[T]) -> T: ...
+
+
+@overload
+def extract_exit_value(args: tuple[T, ...]) -> T | tuple[T, ...] | None: ...
+
+
+def extract_exit_value(args: tuple[T, ...]) -> T | tuple[T, ...] | None:
     """Given the arguments passed to `SystemExit`, return the value that
     should be passed to `sys.exit`.
     """

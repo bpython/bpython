@@ -1,16 +1,23 @@
 import linecache
-from typing import Any
+from collections.abc import Callable, Mapping
+from typing import Any, TypeAlias, TypeVar, overload
+
+HistoryEntry: TypeAlias = tuple[int, None, list[str], str]
+CacheEntry: TypeAlias = (
+    tuple[int, float | None, list[str], str] | tuple[Callable[[], str | None]]
+)
+T = TypeVar("T")
 
 
-class BPythonLinecache(dict):
+class BPythonLinecache(dict[str, CacheEntry]):
     """Replaces the cache dict in the standard-library linecache module,
     to also remember (in an unerasable way) bpython console input."""
 
     def __init__(
         self,
-        bpython_history: None | (list[tuple[int, None, list[str], str]]) = None,
-        *args,
-        **kwargs,
+        bpython_history: list[HistoryEntry] | None = None,
+        *args: Mapping[str, CacheEntry],
+        **kwargs: CacheEntry,
     ) -> None:
         super().__init__(*args, **kwargs)
         self.bpython_history = bpython_history or []
@@ -18,7 +25,7 @@ class BPythonLinecache(dict):
     def is_bpython_filename(self, fname: Any) -> bool:
         return isinstance(fname, str) and fname.startswith("<bpython-input-")
 
-    def get_bpython_history(self, key: str) -> tuple[int, None, list[str], str]:
+    def get_bpython_history(self, key: str) -> HistoryEntry:
         """Given a filename provided by remember_bpython_input,
         returns the associated source string."""
         try:
@@ -36,12 +43,18 @@ class BPythonLinecache(dict):
         )
         return filename
 
-    def get(self, key: Any, default: Any | None = None) -> Any:
+    @overload
+    def get(self, key: str, default: None = None) -> CacheEntry | None: ...
+
+    @overload
+    def get(self, key: str, default: T) -> CacheEntry | T: ...
+
+    def get(self, key: str, default: T | None = None) -> CacheEntry | T | None:
         if self.is_bpython_filename(key):
             return self.get_bpython_history(key)
         return super().get(key, default)
 
-    def __getitem__(self, key: Any) -> Any:
+    def __getitem__(self, key: str) -> CacheEntry:
         if self.is_bpython_filename(key):
             return self.get_bpython_history(key)
         return super().__getitem__(key)
@@ -55,7 +68,7 @@ class BPythonLinecache(dict):
                 return False
         return super().__contains__(key)
 
-    def __delitem__(self, key: Any) -> None:
+    def __delitem__(self, key: str) -> None:
         if not self.is_bpython_filename(key):
             super().__delitem__(key)
 

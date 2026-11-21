@@ -1,8 +1,11 @@
 import time
+from collections.abc import Callable
+from typing import cast
 
 import greenlet
 from curtsies import events
 
+from ..config import Config
 from ..curtsiesfrontend.events import RefreshRequestEvent
 from ..curtsiesfrontend.manual_readline import edit_keys
 from ..repl import Interaction
@@ -26,11 +29,11 @@ class StatusBar(Interaction):
 
     def __init__(
         self,
-        config,
-        permanent_text="",
-        request_refresh=lambda: None,
-        schedule_refresh=lambda when: None,
-    ):
+        config: Config,
+        permanent_text: str = "",
+        request_refresh: Callable[[], None] = lambda: None,
+        schedule_refresh: Callable[[float], None] = lambda when: None,
+    ) -> None:
         self._current_line = ""
         self.cursor_offset_in_line = 0
         self.in_prompt = False
@@ -44,43 +47,44 @@ class StatusBar(Interaction):
         if permanent_text:
             self.permanent_stack.append(permanent_text)
         self.main_context = greenlet.getcurrent()
-        self.request_context = None
+        self.request_context: greenlet.greenlet | None = None
         self.request_refresh = request_refresh
         self.schedule_refresh = schedule_refresh
 
         super().__init__(config)
 
-    def push_permanent_message(self, msg):
+    def push_permanent_message(self, msg: str) -> None:
         self._message = ""
         self.permanent_stack.append(msg)
 
-    def pop_permanent_message(self, msg):
+    def pop_permanent_message(self, msg: str) -> None:
         if msg in self.permanent_stack:
             self.permanent_stack.remove(msg)
         else:
             raise ValueError("Message %r was not in permanent_stack" % msg)
 
     @property
-    def has_focus(self):
+    def has_focus(self) -> bool:
         return self.in_prompt or self.in_confirm or self.waiting_for_refresh
 
-    def message(self, msg, schedule_refresh=True):
+    def message(self, msg: str, schedule_refresh: bool = True) -> None:
         """Sets a temporary message"""
         self.message_start_time = time.time()
         self._message = msg
         if schedule_refresh:
             self.schedule_refresh(time.time() + self.message_time)
 
-    def _check_for_expired_message(self):
+    def _check_for_expired_message(self) -> None:
         if (
             self._message
             and time.time() > self.message_start_time + self.message_time
         ):
             self._message = ""
 
-    def process_event(self, e) -> None:
+    def process_event(self, e: str | events.Event) -> None:
         """Returns True if shutting down"""
         assert self.in_prompt or self.in_confirm or self.waiting_for_refresh
+        assert self.request_context is not None
         if isinstance(e, RefreshRequestEvent):
             self.waiting_for_refresh = False
             self.request_context.switch()
@@ -92,8 +96,11 @@ class StatusBar(Interaction):
             self.request_context.switch(False)
             self.escape()
         elif e in edit_keys:
-            self.cursor_offset_in_line, self._current_line = edit_keys[e](
-                self.cursor_offset_in_line, self._current_line
+            assert isinstance(e, str)
+            self.cursor_offset_in_line, self._current_line = (
+                edit_keys.simple_edits[e](
+                    self.cursor_offset_in_line, self._current_line
+                )
             )
         elif e == "<Ctrl-c>":  # TODO can this be removed?
             raise KeyboardInterrupt()
@@ -104,15 +111,17 @@ class StatusBar(Interaction):
             self.escape()
             self.request_context.switch(line)
         elif self.in_confirm:
+            assert isinstance(e, str)
             if e.lower() == "y":
                 self.request_context.switch(True)
             else:
                 self.request_context.switch(False)
             self.escape()
         else:  # add normal character
+            assert isinstance(e, str)
             self.add_normal_character(e)
 
-    def add_normal_character(self, e):
+    def add_normal_character(self, e: str) -> None:
         if e == "<SPACE>":
             e = " "
         if len(e) > 1:
@@ -124,7 +133,7 @@ class StatusBar(Interaction):
         )
         self.cursor_offset_in_line += 1
 
-    def escape(self):
+    def escape(self) -> None:
         """unfocus from statusbar, clear prompt state, wait for notify call"""
         self.in_prompt = False
         self.in_confirm = False
@@ -132,7 +141,7 @@ class StatusBar(Interaction):
         self._current_line = ""
 
     @property
-    def current_line(self):
+    def current_line(self) -> str:
         self._check_for_expired_message()
         if self.in_prompt:
             return self.prompt + self._current_line
@@ -145,11 +154,13 @@ class StatusBar(Interaction):
         return ""
 
     @property
-    def should_show_message(self):
+    def should_show_message(self) -> bool:
         return bool(self.current_line)
 
     # interaction interface - should be called from other greenlets
-    def notify(self, msg, n=3.0, wait_for_keypress=False):
+    def notify(
+        self, msg: str, n: float = 3.0, wait_for_keypress: bool = False
+    ) -> None:
         self.request_context = greenlet.getcurrent()
         self.message_time = n
         self.message(msg, schedule_refresh=wait_for_keypress)
@@ -159,16 +170,16 @@ class StatusBar(Interaction):
 
     # below really ought to be called from greenlets other than main because
     # they block
-    def confirm(self, q):
+    def confirm(self, q: str) -> bool:
         """Expected to return True or False, given question prompt q"""
         self.request_context = greenlet.getcurrent()
         self.prompt = q
         self.in_confirm = True
-        return self.main_context.switch(q)
+        return cast(bool, self.main_context.switch(q))
 
-    def file_prompt(self, s):
+    def file_prompt(self, s: str) -> str | None:
         """Expected to return a file name, given"""
         self.request_context = greenlet.getcurrent()
         self.prompt = s
         self.in_prompt = True
-        return self.main_context.switch(s)
+        return cast(str | None, self.main_context.switch(s))

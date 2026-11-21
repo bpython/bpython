@@ -1,11 +1,18 @@
 import itertools
 import logging
+from collections.abc import Callable, Sequence
+from typing import TypeVar
 
-from curtsies import FSArray, fmtstr, fsarray
+from curtsies import FmtStr, FSArray, fmtstr, fsarray
 from curtsies.fmtfuncs import bold
 from curtsies.formatstring import linesplit
 
+from ..config import Config
+from ..inspection import FuncProps
 from .parse import func_for_letter
+
+T = TypeVar("T")
+
 
 logger = logging.getLogger(__name__)
 
@@ -14,12 +21,14 @@ logger = logging.getLogger(__name__)
 # * return an array not taller than the height they were asked for
 
 
-def display_linize(msg, columns, blank_line=False):
+def display_linize(
+    msg: str | FmtStr, columns: int, blank_line: bool = False
+) -> list[FmtStr]:
     """Returns lines obtained by splitting msg over multiple lines.
 
     Warning: if msg is empty, returns an empty list of lines"""
     if not msg:
-        return [""] if blank_line else []
+        return [fmtstr("")] if blank_line else []
     msg = fmtstr(msg)
     try:
         display_lines = list(msg.width_aware_splitlines(columns))
@@ -35,22 +44,28 @@ def display_linize(msg, columns, blank_line=False):
     return display_lines
 
 
-def paint_history(rows, columns, display_lines):
+def paint_history(
+    rows: int, columns: int, display_lines: Sequence[str | FmtStr]
+) -> FSArray:
     lines = []
     for r, line in zip(range(rows), display_lines[-rows:]):
         lines.append(fmtstr(line[:columns]))
-    r = fsarray(lines, width=columns)
-    assert r.shape[0] <= rows, repr(r.shape) + " " + repr(rows)
-    assert r.shape[1] <= columns, repr(r.shape) + " " + repr(columns)
-    return r
+    result = fsarray(lines, width=columns)
+    assert result.shape[0] <= rows, repr(result.shape) + " " + repr(rows)
+    assert result.shape[1] <= columns, repr(result.shape) + " " + repr(columns)
+    return result
 
 
-def paint_current_line(rows, columns, current_display_line):
+def paint_current_line(
+    rows: int, columns: int, current_display_line: str | FmtStr
+) -> FSArray:
     lines = display_linize(current_display_line, columns, True)
     return fsarray(lines, width=columns)
 
 
-def paginate(rows, matches, current, words_wide):
+def paginate(
+    rows: int, matches: list[T], current: T | None, words_wide: int
+) -> list[T]:
     if current not in matches:
         current = matches[0]
     per_page = rows * words_wide
@@ -58,7 +73,14 @@ def paginate(rows, matches, current, words_wide):
     return matches[per_page * current_page : per_page * (current_page + 1)]
 
 
-def matches_lines(rows, columns, matches, current, config, match_format):
+def matches_lines(
+    rows: int,
+    columns: int,
+    matches: list[str],
+    current: str | None,
+    config: Config,
+    match_format: Callable[[str], str],
+) -> list[FmtStr]:
     highlight_color = func_for_letter(config.color_scheme["operator"].lower())
 
     if not matches:
@@ -89,7 +111,12 @@ def matches_lines(rows, columns, matches, current, config, match_format):
     return result
 
 
-def formatted_argspec(funcprops, arg_pos, columns, config):
+def formatted_argspec(
+    funcprops: FuncProps,
+    arg_pos: str | int | None,
+    columns: int,
+    config: Config,
+) -> list[FmtStr]:
     # Pretty directly taken from bpython.cli
     func = funcprops.func
     args = funcprops.argspec.args
@@ -163,7 +190,9 @@ def formatted_argspec(funcprops, arg_pos, columns, config):
     return linesplit(s, columns)
 
 
-def formatted_docstring(docstring, columns, config):
+def formatted_docstring(
+    docstring: str | bytes | None, columns: int, config: Config
+) -> list[FmtStr]:
     if isinstance(docstring, bytes):
         docstring = docstring.decode("utf8")
     elif isinstance(docstring, str):
@@ -176,7 +205,9 @@ def formatted_docstring(docstring, columns, config):
         (
             [
                 color(x)
-                for x in (display_linize(line, columns) if line else fmtstr(""))
+                for x in (
+                    display_linize(line, columns) if line else [fmtstr("")]
+                )
             ]
             for line in docstring.split("\n")
         ),
@@ -185,16 +216,16 @@ def formatted_docstring(docstring, columns, config):
 
 
 def paint_infobox(
-    rows,
-    columns,
-    matches,
-    funcprops,
-    arg_pos,
-    match,
-    docstring,
-    config,
-    match_format,
-):
+    rows: int,
+    columns: int,
+    matches: list[str],
+    funcprops: FuncProps | None,
+    arg_pos: str | int | None,
+    match: str | None,
+    docstring: str | bytes | None,
+    config: Config,
+    match_format: Callable[[str], str] | None,
+) -> FSArray:
     """Returns painted completions, funcprops, match, docstring etc."""
     if not (rows and columns):
         return FSArray(0, 0)
@@ -214,7 +245,7 @@ def paint_infobox(
             matches,
             match,
             config,
-            match_format,
+            match_format or (lambda match: match),
         )
         if matches
         else []
@@ -222,7 +253,7 @@ def paint_infobox(
 
     lines = from_argspec + from_matches + from_doc
 
-    def add_border(line):
+    def add_border(line: FmtStr) -> FmtStr:
         """Add colored borders left and right to a line."""
         new_line = border_color(config.left_border + " ")
         new_line += line.ljust(width)[:width]
@@ -251,7 +282,9 @@ def paint_infobox(
     return r
 
 
-def paint_last_events(rows, columns, names, config):
+def paint_last_events(
+    rows: int, columns: int, names: Sequence[str], config: Config
+) -> FSArray:
     if not names:
         return fsarray([])
     width = min(max(len(name) for name in names), columns - 2)
@@ -275,6 +308,8 @@ def paint_last_events(rows, columns, names, config):
     return fsarray(output_lines)
 
 
-def paint_statusbar(rows, columns, msg, config):
+def paint_statusbar(
+    rows: int, columns: int, msg: str | FmtStr, config: Config
+) -> FSArray:
     func = func_for_letter(config.color_scheme["main"])
     return fsarray([func(msg.ljust(columns))[:columns]])

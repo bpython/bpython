@@ -3,19 +3,23 @@ import errno
 import itertools
 import logging
 import os
-import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from enum import Enum
-from types import FrameType, TracebackType
+from importlib.abc import Loader
+from importlib.machinery import ModuleSpec
+from types import FrameType, ModuleType, TracebackType
 from typing import (
+    TYPE_CHECKING,
     Any,
     Literal,
+    Protocol,
+    cast,
 )
 
 import greenlet
@@ -37,6 +41,7 @@ from cwcwidth import wcswidth
 from pygments import format as pygformat
 from pygments.formatters import TerminalFormatter
 from pygments.lexers import Python3Lexer
+from pygments.token import _TokenType
 
 from .. import __version__
 from ..config import Config, getpreferredencoding
@@ -68,6 +73,10 @@ from .manual_readline import (
 from .parse import color_for_letter, func_for_letter
 from .parse import parse as bpythonparse
 from .preprocess import preprocess
+
+if TYPE_CHECKING:
+    from _typeshed.importlib import MetaPathFinderProtocol
+
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +134,7 @@ class FakeStdin:
         coderunner: CodeRunner,
         repl: "BaseRepl",
         configured_edit_keys: AbstractEdits | None = None,
-    ):
+    ) -> None:
         self.coderunner = coderunner
         self.repl = repl
         self.has_focus = False  # whether FakeStdin receives keypress events
@@ -154,8 +163,10 @@ class FakeStdin:
                 self.cursor_offset = 0
                 self.repl.run_code_and_maybe_finish()
         elif e in self.rl_char_sequences:
-            self.cursor_offset, self.current_line = self.rl_char_sequences[e](
-                self.cursor_offset, self.current_line
+            self.cursor_offset, self.current_line = (
+                self.rl_char_sequences.simple_edits[e](
+                    self.cursor_offset, self.current_line
+                )
             )
         elif e == "<Ctrl-d>":
             if not len(self.current_line):
@@ -223,7 +234,7 @@ class FakeStdin:
             size -= len(line)
         return lines
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         return iter(self.readlines())
 
     def isatty(self) -> bool:
@@ -233,7 +244,7 @@ class FakeStdin:
         """Flush the internal buffer. This is a no-op. Flushing stdin
         doesn't make any sense anyway."""
 
-    def write(self, value):
+    def write(self, value: str) -> None:
         # XXX IPython expects sys.stdin.write to exist, there will no doubt be
         # others, so here's a hack to keep them happy
         raise OSError(errno.EBADF, "sys.stdin is read-only")
@@ -257,12 +268,12 @@ class ReevaluateFakeStdin:
     """Stdin mock used during reevaluation (undo) so raw_inputs don't have to
     be reentered"""
 
-    def __init__(self, fakestdin: FakeStdin, repl: "BaseRepl"):
+    def __init__(self, fakestdin: FakeStdin, repl: "BaseRepl") -> None:
         self.fakestdin = fakestdin
         self.repl = repl
         self.readline_results = fakestdin.readline_results[:]
 
-    def readline(self):
+    def readline(self) -> str:
         if self.readline_results:
             value = self.readline_results.pop(0)
         else:
@@ -271,24 +282,25 @@ class ReevaluateFakeStdin:
         return value
 
 
-class ImportLoader:
+class ModuleWatcher(Protocol):
+    def track_module(self, path: str) -> None: ...
+
+
+class ImportLoader(Loader):
     """Wrapper for module loaders to watch their paths with watchdog."""
 
-    def __init__(self, watcher, loader):
+    def __init__(self, watcher: ModuleWatcher, loader: Loader) -> None:
         self.watcher = watcher
         self.loader = loader
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         if name == "create_module" and hasattr(self.loader, name):
             return self._create_module
         return getattr(self.loader, name)
 
-    def _create_module(self, spec):
+    def _create_module(self, spec: ModuleSpec) -> ModuleType | None:
         module_object = self.loader.create_module(spec)
-        if (
-            getattr(spec, "origin", None) is not None
-            and spec.origin != "builtin"
-        ):
+        if spec.origin is not None and spec.origin != "builtin":
             self.watcher.track_module(spec.origin)
         return module_object
 
@@ -296,30 +308,34 @@ class ImportLoader:
 class ImportFinder:
     """Wrapper for finders in sys.meta_path to wrap all loaders with ImportLoader."""
 
-    def __init__(self, watcher, finder):
+    def __init__(
+        self, watcher: ModuleWatcher, finder: "MetaPathFinderProtocol"
+    ) -> None:
         self.watcher = watcher
         self.finder = finder
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         if name == "find_spec" and hasattr(self.finder, name):
             return self._find_spec
         return getattr(self.finder, name)
 
-    def _find_spec(self, fullname, path, target=None):
+    def _find_spec(
+        self,
+        fullname: str,
+        path: Sequence[str] | None,
+        target: ModuleType | None = None,
+    ) -> ModuleSpec | None:
         # Attempt to find the spec
         spec = self.finder.find_spec(fullname, path, target)
         if spec is not None:
-            if getattr(spec, "loader", None) is not None:
+            if spec.loader is not None:
                 # Patch the loader to enable reloading
                 spec.loader = ImportLoader(self.watcher, spec.loader)
         return spec
 
 
-def _process_ps(ps, default_ps: str):
+def _process_ps(ps: str, default_ps: str) -> str:
     """Replace ps1/ps2 with the default if the user specified value contains control characters."""
-    if not isinstance(ps, str):
-        return ps
-
     return ps if wcswidth(ps) >= 0 else default_ps
 
 
@@ -352,8 +368,8 @@ class BaseRepl(Repl):
         locals_: dict[str, Any] | None = None,
         banner: str | None = None,
         interp: Interp | None = None,
-        orig_tcattrs: list[Any] | None = None,
-    ):
+        orig_tcattrs: list[int | list[bytes | int]] | None = None,
+    ) -> None:
         """
         locals_ is a mapping of locals to pass into the interpreter
         config is a bpython config.Struct with config attributes
@@ -407,6 +423,7 @@ class BaseRepl(Repl):
         # as with formatting applied. Logical lines that exceeded the terminal width
         # at the time of output are split across multiple entries in this list.
         self.display_lines: list[FmtStr] = []
+        self.old_fs: FmtStr | None = None
 
         # this is every line that's been executed; it gets smaller on rewind
         self.history = []
@@ -430,7 +447,7 @@ class BaseRepl(Repl):
         # cursor position relative to start of current_line, 0 is first char
         self._cursor_offset = 0
 
-        self.orig_tcattrs: list[Any] | None = orig_tcattrs
+        self.orig_tcattrs: list[int | list[bytes | int]] | None = orig_tcattrs
 
         self.coderunner = CodeRunner(self.interp, self.request_refresh)
 
@@ -468,7 +485,7 @@ class BaseRepl(Repl):
         self.presentation_mode = False
 
         self.paste_mode = False
-        self.current_match = None
+        self.current_match: str | None = None
         self.list_win_visible = False
         # whether auto reloading active
         self.watching_files = config.default_autoreload
@@ -487,7 +504,8 @@ class BaseRepl(Repl):
             self.width = -1
             self.height = -1
 
-        self.status_bar.message(banner)
+        if banner is not None:
+            self.status_bar.message(banner)
 
         self.watcher = ModuleChangedEventHandler([], self.request_reload)
         if self.watcher and config.default_autoreload:
@@ -508,7 +526,7 @@ class BaseRepl(Repl):
         """Returns the current width and height of the display area."""
         return (50, 10)
 
-    def _schedule_refresh(self, when: float):
+    def _schedule_refresh(self, when: float) -> None:
         """Arrange for the bpython display to be refreshed soon.
 
         This method will be called when the Repl wants the display to be
@@ -521,7 +539,7 @@ class BaseRepl(Repl):
 
     # The methods below must be overridden in subclasses.
 
-    def _request_refresh(self):
+    def _request_refresh(self) -> None:
         """Arrange for the bpython display to be refreshed soon.
 
         This method will be called when the Repl wants to refresh the display,
@@ -536,17 +554,17 @@ class BaseRepl(Repl):
         """Like request_refresh, but for reload requests events."""
         raise NotImplementedError
 
-    def request_undo(self, n=1):
+    def request_undo(self, n: int = 1) -> None:
         """Like request_refresh, but for undo request events."""
         raise NotImplementedError
 
-    def on_suspend(self):
+    def on_suspend(self) -> None:
         """Will be called on sigtstp.
 
         Do whatever cleanup would allow the user to use other programs."""
         raise NotImplementedError
 
-    def after_suspend(self):
+    def after_suspend(self) -> None:
         """Will be called when process foregrounded after suspend.
 
         See to it that process_event is called with None to trigger a refresh
@@ -555,7 +573,7 @@ class BaseRepl(Repl):
 
     # end methods that should be overridden in subclass
 
-    def request_refresh(self):
+    def request_refresh(self) -> None:
         """Request that the bpython display to be refreshed soon."""
         if self.reevaluating or self.paste_mode:
             self.fake_refresh_requested = True
@@ -576,7 +594,7 @@ class BaseRepl(Repl):
         else:
             self._schedule_refresh(when=when)
 
-    def __enter__(self):
+    def __enter__(self) -> "BaseRepl":
         self.orig_stdout = sys.stdout
         self.orig_stderr = sys.stderr
         self.orig_stdin = sys.stdin
@@ -593,7 +611,7 @@ class BaseRepl(Repl):
 
         self.orig_meta_path = sys.meta_path
         if self.watcher:
-            meta_path = []
+            meta_path: "list[MetaPathFinderProtocol]" = []
             for finder in sys.meta_path:
                 meta_path.append(ImportFinder(self.watcher, finder))
             sys.meta_path = meta_path
@@ -643,7 +661,7 @@ class BaseRepl(Repl):
         self.after_suspend()
         self.__enter__()
 
-    def clean_up_current_line_for_exit(self):
+    def clean_up_current_line_for_exit(self) -> None:
         """Called when trying to exit to prep for final paint"""
         logger.debug("unhighlighting paren for exit")
         self.cursor_offset = -1
@@ -776,15 +794,18 @@ class BaseRepl(Repl):
             e in (("<BACKSPACE>",) + key_dispatch[self.config.backspace_key])
             and self.incr_search_mode != SearchMode.NO_SEARCH
         ):
-            self.add_to_incremental_search(self, backspace=True)
+            self.add_to_incremental_search(backspace=True)
         elif e in self.edit_keys.cut_buffer_edits:
             self.readline_kill(e)
         elif e in self.edit_keys.simple_edits:
-            self.cursor_offset, self.current_line = self.edit_keys.call(
-                e,
-                cursor_offset=self.cursor_offset,
-                line=self.current_line,
-                cut_buffer=self.cut_buffer,
+            self.cursor_offset, self.current_line = cast(
+                tuple[int, str],
+                self.edit_keys.call(
+                    e,
+                    cursor_offset=self.cursor_offset,
+                    line=self.current_line,
+                    cut_buffer=self.cut_buffer,
+                ),
             )
         elif e in key_dispatch[self.config.cut_to_buffer_key]:
             self.cut_to_buffer()
@@ -849,7 +870,7 @@ class BaseRepl(Repl):
             )[0]
         )
 
-    def insert_char_pair_start(self, e):
+    def insert_char_pair_start(self, e: str) -> None:
         """Accepts character which is a part of CHARACTER_PAIR_MAP
         like brackets and quotes, and appends it to the line with
         an appropriate character pair ending. Closing character can only be inserted
@@ -878,7 +899,7 @@ class BaseRepl(Repl):
                 )
                 self._cursor_offset -= 1
 
-    def insert_char_pair_end(self, e):
+    def insert_char_pair_end(self, e: str) -> None:
         """Accepts character which is a part of CHARACTER_PAIR_MAP
         like brackets and quotes, and checks whether it should be
         inserted to the line or overwritten
@@ -896,7 +917,7 @@ class BaseRepl(Repl):
                     return
         self.add_normal_character(e)
 
-    def get_last_word(self):
+    def get_last_word(self) -> None:
         previous_word = _last_word(self.rl_history.entry)
         word = _last_word(self.rl_history.back())
         line = self.current_line
@@ -909,7 +930,9 @@ class BaseRepl(Repl):
             reset_rl_history=False,
         )
 
-    def incremental_search(self, reverse=False, include_current=False):
+    def incremental_search(
+        self, reverse: bool = False, include_current: bool = False
+    ) -> None:
         if self.incr_search_mode == SearchMode.NO_SEARCH:
             self.rl_history.enter(self.current_line)
             self.incr_search_target = ""
@@ -943,22 +966,24 @@ class BaseRepl(Repl):
         else:
             self.incr_search_mode = SearchMode.INCREMENTAL_SEARCH
 
-    def readline_kill(self, e):
-        func = self.edit_keys[e]
+    def readline_kill(self, e: str) -> None:
+        func = self.edit_keys.cut_buffer_edits[e]
         self.cursor_offset, self.current_line, cut = func(
             self.cursor_offset, self.current_line
         )
         if self.last_events[-2] == e:  # consecutive kill commands accumulative
-            if func.kills == "ahead":
+            if func.kills == "ahead":  # type: ignore
                 self.cut_buffer += cut
-            elif func.kills == "behind":
+            elif func.kills == "behind":  # type: ignore
                 self.cut_buffer = cut + self.cut_buffer
             else:
                 raise ValueError("cut value other than 'ahead' or 'behind'")
         else:
             self.cut_buffer = cut
 
-    def on_enter(self, new_code=True, reset_rl_history=True):
+    def on_enter(
+        self, new_code: bool = True, reset_rl_history: bool = True
+    ) -> None:
         # so the cursor isn't touching a paren TODO: necessary?
         if new_code:
             self.redo_stack = []
@@ -971,7 +996,7 @@ class BaseRepl(Repl):
         self.all_logical_lines.append((self.current_line, LineType.INPUT))
         self.push(self.current_line, insert_into_history=new_code)
 
-    def on_tab(self, back=False):
+    def on_tab(self, back: bool = False) -> None:
         """Do something on tab key
         taken from bpython.cli
 
@@ -982,7 +1007,7 @@ class BaseRepl(Repl):
         4) select the next or previous match if already have a match
         """
 
-        def only_whitespace_left_of_cursor():
+        def only_whitespace_left_of_cursor() -> bool:
             """returns true if all characters before cursor are whitespace"""
             return not self.current_line[: self.cursor_offset].strip()
 
@@ -1006,7 +1031,7 @@ class BaseRepl(Repl):
                 self._cursor_offset += 1
         # run complete() if we don't already have matches
         if len(self.matches_iter.matches) == 0:
-            self.list_win_visible = self.complete(tab=True)
+            self.list_win_visible = bool(self.complete(tab=True))
 
         # 3. check to see if we can expand the current word
         if self.matches_iter.is_cseq():
@@ -1014,10 +1039,12 @@ class BaseRepl(Repl):
             self._cursor_offset, self._current_line = cursor_and_line
             # using _current_line so we don't trigger a completion reset
             if not self.matches_iter.matches:
-                self.list_win_visible = self.complete()
+                self.list_win_visible = bool(self.complete())
         elif self.matches_iter.matches:
             self.current_match = (
-                back and self.matches_iter.previous() or next(self.matches_iter)
+                self.matches_iter.previous()
+                if back
+                else next(self.matches_iter)
             )
             cursor_and_line = self.matches_iter.cur_line()
             self._cursor_offset, self._current_line = cursor_and_line
@@ -1030,19 +1057,19 @@ class BaseRepl(Repl):
                     self._current_line
                 )
 
-    def is_completion_callable(self, completion):
+    def is_completion_callable(self, completion: str) -> bool:
         """Checks whether given completion is callable (e.x. function)"""
         completion_end = completion[-1]
         return completion_end in CHARACTER_PAIR_MAP
 
-    def append_closing_character(self, completion):
+    def append_closing_character(self, completion: str) -> str:
         """Appends closing character/bracket to the completion"""
         completion_end = completion[-1]
         if completion_end in CHARACTER_PAIR_MAP:
             completion = f"{completion}{CHARACTER_PAIR_MAP[completion_end]}"
         return completion
 
-    def on_control_d(self):
+    def on_control_d(self) -> None:
         if self.current_line == "":
             raise SystemExit()
         else:
@@ -1051,19 +1078,19 @@ class BaseRepl(Repl):
                 + self.current_line[(self.cursor_offset + 1) :]
             )
 
-    def cut_to_buffer(self):
+    def cut_to_buffer(self) -> None:
         self.cut_buffer = self.current_line[self.cursor_offset :]
         self.current_line = self.current_line[: self.cursor_offset]
 
-    def yank_from_buffer(self):
+    def yank_from_buffer(self) -> None:
         pass
 
-    def operate_and_get_next(self):
+    def operate_and_get_next(self) -> None:
         # If we have not navigated back in history
         # ctrl+o will have the same effect as enter
         self.on_enter(reset_rl_history=False)
 
-    def up_one_line(self):
+    def up_one_line(self) -> None:
         self.rl_history.enter(self.current_line)
         self._set_current_line(
             tabs_to_spaces(
@@ -1076,7 +1103,7 @@ class BaseRepl(Repl):
         )
         self._set_cursor_offset(len(self.current_line), reset_rl_history=False)
 
-    def down_one_line(self):
+    def down_one_line(self) -> None:
         self.rl_history.enter(self.current_line)
         self._set_current_line(
             tabs_to_spaces(
@@ -1089,7 +1116,7 @@ class BaseRepl(Repl):
         )
         self._set_cursor_offset(len(self.current_line), reset_rl_history=False)
 
-    def process_simple_keypress(self, e: str):
+    def process_simple_keypress(self, e: str) -> None:
         # '\n' needed for pastes
         if e in ("<Ctrl-j>", "<Ctrl-m>", "<PADENTER>", "\n", "\r"):
             self.on_enter()
@@ -1108,7 +1135,9 @@ class BaseRepl(Repl):
         else:
             self.add_normal_character(e)
 
-    def send_current_block_to_external_editor(self, filename=None):
+    def send_current_block_to_external_editor(
+        self, filename: str | None = None
+    ) -> None:
         """
         Sends the current code block to external editor to be edited. Usually bound to C-x.
         """
@@ -1123,7 +1152,9 @@ class BaseRepl(Repl):
                 self.process_simple_keypress(e)
         self.cursor_offset = len(self.current_line)
 
-    def send_session_to_external_editor(self, filename=None):
+    def send_session_to_external_editor(
+        self, filename: str | None = None
+    ) -> None:
         """
         Sends entire bpython session to external editor to be edited. Usually bound to F7.
         """
@@ -1160,7 +1191,7 @@ class BaseRepl(Repl):
         self.cursor_offset = len(self.current_line)
         self.status_bar.message("Session edited and reevaluated")
 
-    def clear_modules_and_reevaluate(self):
+    def clear_modules_and_reevaluate(self) -> None:
         if self.watcher:
             self.watcher.reset()
         cursor, line = self.cursor_offset, self.current_line
@@ -1172,7 +1203,7 @@ class BaseRepl(Repl):
             "Reloaded at {} by user.".format(time.strftime("%X"))
         )
 
-    def toggle_file_watch(self):
+    def toggle_file_watch(self) -> None:
         if self.watcher:
             if self.watching_files:
                 msg = "Auto-reloading deactivated."
@@ -1190,7 +1221,9 @@ class BaseRepl(Repl):
             )
 
     # Handler Helpers
-    def add_normal_character(self, char, narrow_search=True):
+    def add_normal_character(
+        self, char: str, narrow_search: bool = True
+    ) -> None:
         if len(char) > 1 or is_nop(char):
             return
         if self.incr_search_mode != SearchMode.NO_SEARCH:
@@ -1219,7 +1252,9 @@ class BaseRepl(Repl):
             else:
                 self._cursor_offset += max(0, self.cursor_offset - 4)
 
-    def add_to_incremental_search(self, char=None, backspace=False):
+    def add_to_incremental_search(
+        self, char: str | None = None, backspace: bool = False
+    ) -> None:
         """Modify the current search term while in incremental search.
 
         The only operations allowed in incremental search mode are
@@ -1237,19 +1272,19 @@ class BaseRepl(Repl):
         else:
             raise ValueError("add_to_incremental_search not in a special mode")
 
-    def update_completion(self, tab=False):
+    def update_completion(self, tab: bool = False) -> None:
         """Update visible docstring and matches and box visibility"""
         # Update autocomplete info; self.matches_iter and self.funcprops
         # Should be called whenever the completion box might need to appear
         # or disappear; whenever current line or cursor offset changes,
         # unless this happened via selecting a match
         self.current_match = None
-        self.list_win_visible = self.complete(tab)
+        self.list_win_visible = bool(self.complete(tab))
 
-    def predicted_indent(self, line):
+    def predicted_indent(self, line: str) -> int:
         # TODO get rid of this! It's repeated code! Combine with Repl.
         logger.debug("line is %r", line)
-        indent = len(re.match(r"[ ]*", line).group())
+        indent = len(line) - len(line.lstrip(" "))
         if line.endswith(":"):
             indent = max(0, indent + self.config.tab_length)
         elif line and line.count(" ") == len(line):
@@ -1265,7 +1300,7 @@ class BaseRepl(Repl):
         logger.debug("indent we found was %s", indent)
         return indent
 
-    def push(self, line, insert_into_history=True) -> bool:
+    def push(self, line: str, insert_into_history: bool = True) -> bool:
         """Push a line of code onto the buffer, start running the buffer
 
         If the interpreter successfully runs the code, clear the buffer
@@ -1307,14 +1342,14 @@ class BaseRepl(Repl):
             logger.debug("finished - buffer cleared")
             self.cursor_offset = 0
             self.display_lines.extend(self.display_buffer_lines)
-            self.display_buffer = []
-            self.buffer = []
+            self.display_buffer.clear()
+            self.buffer.clear()
 
         self.coderunner.load_code(code_to_run)
         self.run_code_and_maybe_finish()
         return not code_will_parse
 
-    def run_code_and_maybe_finish(self, for_code=None):
+    def run_code_and_maybe_finish(self, for_code: str | None = None) -> None:
         r = self.coderunner.run_code(for_code=for_code)
         if r:
             logger.debug("----- Running finish command stuff -----")
@@ -1335,7 +1370,7 @@ class BaseRepl(Repl):
                 )
             self.cursor_offset = len(self.current_line)
 
-    def keyboard_interrupt(self):
+    def keyboard_interrupt(self) -> None:
         # TODO factor out the common cleanup from running a line
         self.cursor_offset = -1
         self.unhighlight_paren()
@@ -1348,7 +1383,7 @@ class BaseRepl(Repl):
         )
         self.clear_current_block(remove_from_history=False)
 
-    def unhighlight_paren(self):
+    def unhighlight_paren(self) -> None:
         """Modify line in self.display_buffer to unhighlight a paren if
         possible.
 
@@ -1369,7 +1404,7 @@ class BaseRepl(Repl):
                 0, len(new), new, len(self.display_buffer[lineno])
             )
 
-    def clear_current_block(self, remove_from_history=True):
+    def clear_current_block(self, remove_from_history: bool = True) -> None:
         self.display_buffer = []
         if remove_from_history:
             del self.history[-len(self.buffer) :]
@@ -1380,13 +1415,13 @@ class BaseRepl(Repl):
         self.current_line = ""
         self.cursor_offset = len(self.current_line)
 
-    def get_current_block(self):
+    def get_current_block(self) -> str:
         """
         Returns the current code block as string (without prompts)
         """
         return "\n".join(self.buffer + [self.current_line])
 
-    def send_to_stdouterr(self, output):
+    def send_to_stdouterr(self, output: str | FmtStr) -> None:
         """Send unicode strings or FmtStr to Repl stdout or stderr
 
         Must be able to handle FmtStrs because interpreter pass in
@@ -1421,7 +1456,7 @@ class BaseRepl(Repl):
             self.current_stdouterr_line = lines[-1]
         logger.debug("display_lines: %r", self.display_lines)
 
-    def send_to_stdin(self, line):
+    def send_to_stdin(self, line: str) -> None:
         if line.endswith("\n"):
             self.display_lines.extend(
                 paint.display_linize(self.current_output_line, self.width)
@@ -1430,13 +1465,13 @@ class BaseRepl(Repl):
 
     # formatting, output
     @property
-    def done(self):
+    def done(self) -> bool:
         """Whether the last block is complete - which prompt to use, ps1 or
         ps2"""
         return not self.buffer
 
     @property
-    def current_line_formatted(self):
+    def current_line_formatted(self) -> FmtStr:
         """The colored current line (no prompt, not wrapped)"""
         if self.config.syntax:
             fs = bpythonparse(
@@ -1467,14 +1502,14 @@ class BaseRepl(Repl):
         return fs
 
     @property
-    def lines_for_display(self):
+    def lines_for_display(self) -> list[FmtStr]:
         """All display lines (wrapped, colored, with prompts)"""
         return self.display_lines + self.display_buffer_lines
 
     @property
-    def display_buffer_lines(self):
+    def display_buffer_lines(self) -> list[FmtStr]:
         """The display lines (wrapped, colored, +prompts) of current buffer"""
-        lines = []
+        lines: list[FmtStr] = []
         for display_line in self.display_buffer:
             prompt = func_for_letter(self.config.color_scheme["prompt"])
             more = func_for_letter(self.config.color_scheme["prompt_more"])
@@ -1486,7 +1521,7 @@ class BaseRepl(Repl):
         return lines
 
     @property
-    def display_line_with_prompt(self):
+    def display_line_with_prompt(self) -> FmtStr:
         """colored line with prompt"""
         prompt = func_for_letter(self.config.color_scheme["prompt"])
         more = func_for_letter(self.config.color_scheme["prompt_more"])
@@ -1502,7 +1537,7 @@ class BaseRepl(Repl):
         ) + self.current_line_formatted
 
     @property
-    def current_cursor_line_without_suggestion(self):
+    def current_cursor_line_without_suggestion(self) -> FmtStr:
         """
         Current line, either output/input or Python prompt + code
 
@@ -1512,10 +1547,10 @@ class BaseRepl(Repl):
             "" if self.coderunner.running else self.display_line_with_prompt
         )
         logger.debug("current cursor line: %r", value)
-        return value
+        return fmtstr(value)
 
     @property
-    def current_cursor_line(self):
+    def current_cursor_line(self) -> FmtStr:
         if self.config.curtsies_right_arrow_completion:
             suggest = func_for_letter(
                 self.config.color_scheme["right_arrow_suggestion"]
@@ -1527,7 +1562,7 @@ class BaseRepl(Repl):
             return self.current_cursor_line_without_suggestion
 
     @property
-    def current_suggestion(self):
+    def current_suggestion(self) -> str:
         if self.current_line:
             for entry in reversed(self.rl_history.entries):
                 if entry.startswith(self.current_line):
@@ -1535,16 +1570,16 @@ class BaseRepl(Repl):
         return ""
 
     @property
-    def current_output_line(self):
+    def current_output_line(self) -> str | FmtStr:
         """line of output currently being written, and stdin typed"""
         return self.current_stdouterr_line + self.stdin.current_line
 
     @current_output_line.setter
-    def current_output_line(self, value):
+    def current_output_line(self, value: str) -> None:
         self.current_stdouterr_line = ""
         self.stdin.current_line = "\n"
 
-    def number_of_padding_chars_on_current_cursor_line(self):
+    def number_of_padding_chars_on_current_cursor_line(self) -> int:
         """To avoid cutting off two-column characters at the end of lines where
         there's only one column left, curtsies adds a padding char (u' ').
         It's important to know about these for cursor positioning.
@@ -1563,10 +1598,10 @@ class BaseRepl(Repl):
 
     def paint(
         self,
-        about_to_exit=False,
-        user_quit=False,
-        try_preserve_history_height=30,
-        min_infobox_height=5,
+        about_to_exit: bool = False,
+        user_quit: bool = False,
+        try_preserve_history_height: int = 30,
+        min_infobox_height: int = 5,
     ) -> tuple[FSArray, tuple[int, int]]:
         """Returns an array of min_height or more rows and width columns, plus
         cursor position
@@ -1620,7 +1655,7 @@ class BaseRepl(Repl):
         # calculating self.current_cursor_line has the side effect of
         # unhighlighting parens in buffer
 
-        def move_screen_up(current_line_start_row):
+        def move_screen_up(current_line_start_row: int) -> int:
             # move screen back up a screen minus a line
             while current_line_start_row < 0:
                 logger.debug(
@@ -1854,7 +1889,7 @@ class BaseRepl(Repl):
             last_key_box = paint.paint_last_events(
                 rows,
                 columns,
-                [events.pp_event(x) for x in self.last_events if x],
+                [str(events.pp_event(x)) for x in self.last_events if x],
                 self.config,
             )
             arr[
@@ -1871,7 +1906,7 @@ class BaseRepl(Repl):
         return arr, (cursor_row, cursor_column)
 
     @contextlib.contextmanager
-    def in_paste_mode(self):
+    def in_paste_mode(self) -> Iterator[None]:
         orig_value = self.paste_mode
         self.paste_mode = True
         yield
@@ -1879,7 +1914,7 @@ class BaseRepl(Repl):
         if not self.paste_mode:
             self.update_completion()
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"""<{type(self)}
   cursor_offset: {self.cursor_offset}
   num display lines: {len(self.display_lines)}
@@ -1893,10 +1928,10 @@ class BaseRepl(Repl):
     def _set_current_line(
         self,
         line: str,
-        update_completion=True,
-        reset_rl_history=True,
-        clear_special_mode=True,
-    ):
+        update_completion: bool = True,
+        reset_rl_history: bool = True,
+        clear_special_mode: bool = True,
+    ) -> None:
         if self._current_line == line:
             return
         self._current_line = line
@@ -1917,10 +1952,10 @@ class BaseRepl(Repl):
     def _set_cursor_offset(
         self,
         offset: int,
-        update_completion=True,
-        reset_rl_history=False,
-        clear_special_mode=True,
-    ):
+        update_completion: bool = True,
+        reset_rl_history: bool = False,
+        clear_special_mode: bool = True,
+    ) -> None:
         if self._cursor_offset == offset:
             return
         if self.paste_mode:
@@ -1936,7 +1971,7 @@ class BaseRepl(Repl):
             self.update_completion()
         self.unhighlight_paren()
 
-    def echo(self, msg, redraw=True):
+    def echo(self, msg: str, redraw: bool = True) -> None:
         """
         Notification that redrawing the current line is necessary (we don't
         care, since we always redraw the whole screen)
@@ -1947,18 +1982,20 @@ class BaseRepl(Repl):
         logger.debug("echo called with %r" % msg)
 
     @property
-    def cpos(self):
+    def cpos(self) -> int:
         "many WATs were had - it's the pos from the end of the line back"
         return len(self.current_line) - self.cursor_offset
 
-    def reprint_line(self, lineno, tokens):
+    def reprint_line(
+        self, lineno: int, tokens: list[tuple[_TokenType, str]]
+    ) -> None:
         logger.debug("calling reprint line with %r %r", lineno, tokens)
         if self.config.syntax:
             self.display_buffer[lineno] = bpythonparse(
                 pygformat(tokens, self.formatter)
             )
 
-    def take_back_buffer_line(self):
+    def take_back_buffer_line(self) -> None:
         assert len(self.buffer) > 0
         if len(self.buffer) == 1:
             self._cursor_offset = 0
@@ -1973,24 +2010,27 @@ class BaseRepl(Repl):
         self.history.pop()
         self.all_logical_lines.pop()
 
-    def take_back_empty_line(self):
+    def take_back_empty_line(self) -> None:
         assert self.history and not self.history[-1]
         self.history.pop()
         self.display_lines.pop()
         self.all_logical_lines.pop()
 
-    def prompt_undo(self):
+    def prompt_undo(self) -> int:
         if self.buffer:
-            return self.take_back_buffer_line()
+            self.take_back_buffer_line()
+            return 0
         if self.history and not self.history[-1]:
-            return self.take_back_empty_line()
+            self.take_back_empty_line()
+            return 0
 
-        def prompt_for_undo():
+        def prompt_for_undo() -> None:
             n = super(BaseRepl, self).prompt_undo()
             if n > 0:
                 self.request_undo(n=n)
 
         greenlet.greenlet(prompt_for_undo).switch()
+        return 0
 
     def redo(self) -> None:
         if self.redo_stack:
@@ -2001,7 +2041,7 @@ class BaseRepl(Repl):
         else:
             self.status_bar.message("Nothing to redo.")
 
-    def reevaluate(self, new_code=False):
+    def reevaluate(self, new_code: bool = False) -> None:
         """bpython.Repl.undo calls this"""
         if self.watcher:
             self.watcher.reset()
@@ -2013,7 +2053,7 @@ class BaseRepl(Repl):
 
         if not self.weak_rewind:
             self.interp = self.interp.__class__()
-            self.interp.write = self.send_to_stdouterr
+            self.interp.write = self.send_to_stdouterr  # type: ignore[method-assign, assignment]
             self.coderunner.interp = self.interp
             self.initialize_interp()
 
@@ -2085,15 +2125,17 @@ class BaseRepl(Repl):
         )
         return s
 
-    def focus_on_subprocess(self, args):
+    def focus_on_subprocess(self, args: Sequence[str]) -> None:
         prev_sigwinch_handler = signal.getsignal(signal.SIGWINCH)
         try:
             signal.signal(signal.SIGWINCH, self.orig_sigwinch_handler)
+            assert self.orig_tcattrs is not None
             with Termmode(self.orig_stdin, self.orig_tcattrs):
                 terminal = self.window.t
                 with terminal.fullscreen():
+                    assert sys.__stdout__ is not None
                     sys.__stdout__.write(terminal.save)
-                    sys.__stdout__.write(terminal.move(0, 0))
+                    sys.__stdout__.write(terminal.move(0, 0))  # type: ignore
                     sys.__stdout__.flush()
                     p = subprocess.Popen(
                         args,
@@ -2188,7 +2230,7 @@ Press {config.edit_config_key} to edit this config file.
         )
 
     def get_session_formatted_for_file(self) -> str:
-        def process():
+        def process() -> Iterator[str]:
             for line, lineType in self.all_logical_lines:
                 if lineType == LineType.INPUT:
                     yield line
@@ -2199,11 +2241,11 @@ Press {config.edit_config_key} to edit this config file.
         return "\n".join(process())
 
     @property
-    def ps1(self):
+    def ps1(self) -> str:
         return _process_ps(super().ps1, ">>> ")
 
     @property
-    def ps2(self):
+    def ps2(self) -> str:
         return _process_ps(super().ps2, "... ")
 
 
@@ -2220,7 +2262,7 @@ def _last_word(line: str) -> str:
     return split_line.pop() if split_line else ""
 
 
-def compress_paste_event(paste_event):
+def compress_paste_event(paste_event: events.PasteEvent) -> str | None:
     """If all events in a paste event are identical and not simple characters,
     returns one of them
 

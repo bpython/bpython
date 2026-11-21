@@ -5,9 +5,32 @@ and the cursor location
 based on http://www.bigsmoke.us/readline/shortcuts"""
 
 import inspect
+from collections.abc import Callable
+from typing import Protocol, TypeAlias, TypedDict, TypeVar, Unpack, cast
 
+from ..config import Config
 from ..lazyre import LazyReCompile
 from ..line import cursor_on_closing_char_pair
+
+SimpleEditResult: TypeAlias = tuple[int, str]
+EditResult: TypeAlias = SimpleEditResult | tuple[int, str, str]
+SimpleEdit: TypeAlias = Callable[..., SimpleEditResult]
+CutEdit: TypeAlias = Callable[..., tuple[int, str, str]]
+Edit: TypeAlias = Callable[..., EditResult]
+
+
+class EditArguments(TypedDict, total=False):
+    cursor_offset: int
+    line: str
+    cut_buffer: str
+
+
+class KeyDispatch(Protocol):
+    def __getitem__(self, key: str) -> tuple[str, ...]: ...
+
+
+E = TypeVar("E", bound=Edit)
+
 
 INDENT = 4
 
@@ -16,20 +39,24 @@ getargspec = lambda func: inspect.signature(func).parameters
 
 
 class AbstractEdits:
-    default_kwargs = {
+    default_kwargs: EditArguments = {
         "line": "hello world",
         "cursor_offset": 5,
         "cut_buffer": "there",
     }
 
-    def __init__(self, simple_edits=None, cut_buffer_edits=None):
+    def __init__(
+        self,
+        simple_edits: dict[str, SimpleEdit] | None = None,
+        cut_buffer_edits: dict[str, CutEdit] | None = None,
+    ) -> None:
         self.simple_edits = {} if simple_edits is None else simple_edits
         self.cut_buffer_edits = (
             {} if cut_buffer_edits is None else cut_buffer_edits
         )
-        self.awaiting_config = {}
+        self.awaiting_config: dict[str, Edit] = {}
 
-    def add(self, key, func, overwrite=False):
+    def add(self, key: str, func: Edit, overwrite: bool = False) -> None:
         if key in self:
             if overwrite:
                 del self[key]
@@ -44,47 +71,68 @@ class AbstractEdits:
                     "function %r returns two values, but has a "
                     "kills attribute" % (func,)
                 )
-            self.simple_edits[key] = func
+            self.simple_edits[key] = cast(SimpleEdit, func)
         elif len(r) == 3:
             if not hasattr(func, "kills"):
                 raise ValueError(
                     "function %r returns three values, but has "
                     "no kills attribute" % (func,)
                 )
-            self.cut_buffer_edits[key] = func
+            self.cut_buffer_edits[key] = cast(CutEdit, func)
         else:
             raise ValueError(f"return type of function {func!r} not recognized")
 
-    def add_config_attr(self, config_attr, func):
+    def add_config_attr(self, config_attr: str, func: Edit) -> None:
         if config_attr in self.awaiting_config:
             raise ValueError(
                 f"config attribute {config_attr!r} already has a mapping"
             )
         self.awaiting_config[config_attr] = func
 
-    def call(self, key, **kwargs):
+    def call(self, key: str, **kwargs: Unpack[EditArguments]) -> EditResult:
         func = self[key]
         params = getargspec(func)
         args = {k: v for k, v in kwargs.items() if k in params}
         return func(**args)
 
-    def __contains__(self, key):
+    def __contains__(self, key: object) -> bool:
         return key in self.simple_edits or key in self.cut_buffer_edits
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> Edit:
         if key in self.simple_edits:
             return self.simple_edits[key]
         if key in self.cut_buffer_edits:
             return self.cut_buffer_edits[key]
         raise KeyError(f"key {key!r} not mapped")
 
-    def __delitem__(self, key):
+    def __delitem__(self, key: str) -> None:
         if key in self.simple_edits:
             del self.simple_edits[key]
         elif key in self.cut_buffer_edits:
             del self.cut_buffer_edits[key]
         else:
             raise KeyError(f"key {key!r} not mapped")
+
+
+class ConfiguredEdits(AbstractEdits):
+    def __init__(
+        self,
+        simple_edits: dict[str, SimpleEdit],
+        cut_buffer_edits: dict[str, CutEdit],
+        awaiting_config: dict[str, Edit],
+        config: Config,
+        key_dispatch: KeyDispatch,
+    ) -> None:
+        super().__init__(dict(simple_edits), dict(cut_buffer_edits))
+        for attr, func in awaiting_config.items():
+            for key in key_dispatch[getattr(config, attr)]:
+                super().add(key, func, overwrite=True)
+
+    def add_config_attr(self, config_attr: str, func: Edit) -> None:
+        raise NotImplementedError("Config already set on this mapping")
+
+    def add(self, key: str, func: Edit, overwrite: bool = False) -> None:
+        raise NotImplementedError("Config already set on this mapping")
 
 
 class UnconfiguredEdits(AbstractEdits):
@@ -104,7 +152,9 @@ class UnconfiguredEdits(AbstractEdits):
     Keys can't be added twice, config attributes can't be added twice.
     """
 
-    def mapping_with_config(self, config, key_dispatch):
+    def mapping_with_config(
+        self, config: Config, key_dispatch: KeyDispatch
+    ) -> ConfiguredEdits:
         """Creates a new mapping object by applying a config object"""
         return ConfiguredEdits(
             self.simple_edits,
@@ -114,44 +164,26 @@ class UnconfiguredEdits(AbstractEdits):
             key_dispatch,
         )
 
-    def on(self, key=None, config=None):
+    def on(
+        self, key: str | None = None, config: str | None = None
+    ) -> Callable[[E], E]:
         if not ((key is None) ^ (config is None)):
             raise ValueError("Must use exactly one of key, config")
         if key is not None:
 
-            def add_to_keybinds(func):
+            def add_to_keybinds(func: E) -> E:
                 self.add(key, func)
                 return func
 
             return add_to_keybinds
         else:
 
-            def add_to_config(func):
+            def add_to_config(func: E) -> E:
+                assert config is not None
                 self.add_config_attr(config, func)
                 return func
 
             return add_to_config
-
-
-class ConfiguredEdits(AbstractEdits):
-    def __init__(
-        self,
-        simple_edits,
-        cut_buffer_edits,
-        awaiting_config,
-        config,
-        key_dispatch,
-    ):
-        super().__init__(dict(simple_edits), dict(cut_buffer_edits))
-        for attr, func in awaiting_config.items():
-            for key in key_dispatch[getattr(config, attr)]:
-                super().add(key, func, overwrite=True)
-
-    def add_config_attr(self, config_attr, func):
-        raise NotImplementedError("Config already set on this mapping")
-
-    def add(self, key, func, overwrite=False):
-        raise NotImplementedError("Config already set on this mapping")
 
 
 edit_keys = UnconfiguredEdits()
@@ -160,37 +192,37 @@ edit_keys = UnconfiguredEdits()
 # on other functions must be declared after their dependencies
 
 
-def kills_behind(func):
-    func.kills = "behind"
+def kills_behind(func: E) -> E:
+    func.kills = "behind"  # type: ignore[attr-defined]
     return func
 
 
-def kills_ahead(func):
-    func.kills = "ahead"
+def kills_ahead(func: E) -> E:
+    func.kills = "ahead"  # type: ignore[attr-defined]
     return func
 
 
 @edit_keys.on(config="left_key")
 @edit_keys.on("<LEFT>")
-def left_arrow(cursor_offset, line):
+def left_arrow(cursor_offset: int, line: str) -> tuple[int, str]:
     return max(0, cursor_offset - 1), line
 
 
 @edit_keys.on(config="right_key")
 @edit_keys.on("<RIGHT>")
-def right_arrow(cursor_offset, line):
+def right_arrow(cursor_offset: int, line: str) -> tuple[int, str]:
     return min(len(line), cursor_offset + 1), line
 
 
 @edit_keys.on(config="beginning_of_line_key")
 @edit_keys.on("<HOME>")
-def beginning_of_line(cursor_offset, line):
+def beginning_of_line(cursor_offset: int, line: str) -> tuple[int, str]:
     return 0, line
 
 
 @edit_keys.on(config="end_of_line_key")
 @edit_keys.on("<END>")
-def end_of_line(cursor_offset, line):
+def end_of_line(cursor_offset: int, line: str) -> tuple[int, str]:
     return len(line), line
 
 
@@ -200,13 +232,13 @@ forward_word_re = LazyReCompile(r"\S\s")
 @edit_keys.on("<Esc+f>")
 @edit_keys.on("<Ctrl-RIGHT>")
 @edit_keys.on("<Esc+RIGHT>")
-def forward_word(cursor_offset, line):
+def forward_word(cursor_offset: int, line: str) -> tuple[int, str]:
     match = forward_word_re.search(line[cursor_offset:] + " ")
     delta = match.end() - 1 if match else 0
     return (cursor_offset + delta, line)
 
 
-def last_word_pos(string):
+def last_word_pos(string: str) -> int:
     """returns the start index of the last word of given string"""
     match = forward_word_re.search(string[::-1])
     index = match and len(string) - match.end() + 1
@@ -216,18 +248,18 @@ def last_word_pos(string):
 @edit_keys.on("<Esc+b>")
 @edit_keys.on("<Ctrl-LEFT>")
 @edit_keys.on("<Esc+LEFT>")
-def back_word(cursor_offset, line):
+def back_word(cursor_offset: int, line: str) -> tuple[int, str]:
     return (last_word_pos(line[:cursor_offset]), line)
 
 
 @edit_keys.on("<DELETE>")
-def delete(cursor_offset, line):
+def delete(cursor_offset: int, line: str) -> tuple[int, str]:
     return (cursor_offset, line[:cursor_offset] + line[cursor_offset + 1 :])
 
 
 @edit_keys.on("<BACKSPACE>")
 @edit_keys.on(config="backspace_key")
-def backspace(cursor_offset, line):
+def backspace(cursor_offset: int, line: str) -> tuple[int, str]:
     if cursor_offset == 0:
         return cursor_offset, line
     if not line[:cursor_offset].strip():  # if just whitespace left of cursor
@@ -254,7 +286,7 @@ def backspace(cursor_offset, line):
 
 
 @edit_keys.on(config="clear_line_key")
-def delete_from_cursor_back(cursor_offset, line):
+def delete_from_cursor_back(cursor_offset: int, line: str) -> tuple[int, str]:
     return 0, line[cursor_offset:]
 
 
@@ -263,7 +295,7 @@ delete_rest_of_word_re = LazyReCompile(r"\w\b")
 
 @edit_keys.on("<Esc+d>")  # option-d
 @kills_ahead
-def delete_rest_of_word(cursor_offset, line):
+def delete_rest_of_word(cursor_offset: int, line: str) -> tuple[int, str, str]:
     m = delete_rest_of_word_re.search(line[cursor_offset:])
     if not m:
         return cursor_offset, line, ""
@@ -279,7 +311,9 @@ delete_word_to_cursor_re = LazyReCompile(r"\s\S")
 
 @edit_keys.on(config="clear_word_key")
 @kills_behind
-def delete_word_to_cursor(cursor_offset, line):
+def delete_word_to_cursor(
+    cursor_offset: int, line: str
+) -> tuple[int, str, str]:
     start = 0
     for match in delete_word_to_cursor_re.finditer(line[:cursor_offset]):
         start = match.start() + 1
@@ -291,7 +325,9 @@ def delete_word_to_cursor(cursor_offset, line):
 
 
 @edit_keys.on("<Esc+y>")
-def yank_prev_prev_killed_text(cursor_offset, line, cut_buffer):
+def yank_prev_prev_killed_text(
+    cursor_offset: int, line: str, cut_buffer: str
+) -> tuple[int, str]:
     # TODO not implemented - just prev
     return (
         cursor_offset + len(cut_buffer),
@@ -300,7 +336,9 @@ def yank_prev_prev_killed_text(cursor_offset, line, cut_buffer):
 
 
 @edit_keys.on(config="yank_from_buffer_key")
-def yank_prev_killed_text(cursor_offset, line, cut_buffer):
+def yank_prev_killed_text(
+    cursor_offset: int, line: str, cut_buffer: str
+) -> tuple[int, str]:
     return (
         cursor_offset + len(cut_buffer),
         line[:cursor_offset] + cut_buffer + line[cursor_offset:],
@@ -308,7 +346,9 @@ def yank_prev_killed_text(cursor_offset, line, cut_buffer):
 
 
 @edit_keys.on(config="transpose_chars_key")
-def transpose_character_before_cursor(cursor_offset, line):
+def transpose_character_before_cursor(
+    cursor_offset: int, line: str
+) -> tuple[int, str]:
     if cursor_offset < 2:
         return cursor_offset, line
     if cursor_offset == len(line):
@@ -323,7 +363,9 @@ def transpose_character_before_cursor(cursor_offset, line):
 
 
 @edit_keys.on("<Esc+t>")
-def transpose_word_before_cursor(cursor_offset, line):
+def transpose_word_before_cursor(
+    cursor_offset: int, line: str
+) -> tuple[int, str]:
     return cursor_offset, line  # TODO Not implemented
 
 
@@ -333,18 +375,20 @@ def transpose_word_before_cursor(cursor_offset, line):
 
 
 @edit_keys.on("<Esc+u>")
-def uppercase_next_word(cursor_offset, line):
+def uppercase_next_word(cursor_offset: int, line: str) -> tuple[int, str]:
     return cursor_offset, line  # TODO Not implemented
 
 
 @edit_keys.on(config="cut_to_buffer_key")
 @kills_ahead
-def delete_from_cursor_forward(cursor_offset, line):
+def delete_from_cursor_forward(
+    cursor_offset: int, line: str
+) -> tuple[int, str, str]:
     return cursor_offset, line[:cursor_offset], line[cursor_offset:]
 
 
 @edit_keys.on("<Esc+c>")
-def titlecase_next_word(cursor_offset, line):
+def titlecase_next_word(cursor_offset: int, line: str) -> tuple[int, str]:
     return cursor_offset, line  # TODO Not implemented
 
 
@@ -354,7 +398,9 @@ delete_word_from_cursor_back_re = LazyReCompile(r"^|\b\w")
 @edit_keys.on("<Esc+BACKSPACE>")
 @edit_keys.on("<Meta-BACKSPACE>")
 @kills_behind
-def delete_word_from_cursor_back(cursor_offset, line):
+def delete_word_from_cursor_back(
+    cursor_offset: int, line: str
+) -> tuple[int, str, str]:
     """Whatever my option-delete does in bash on my mac"""
     if not line:
         return cursor_offset, line, ""

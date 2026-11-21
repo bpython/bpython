@@ -14,6 +14,9 @@ import code
 import contextvars
 import logging
 import signal
+from collections.abc import Callable, Iterable
+from types import FrameType
+from typing import Literal, TextIO, cast
 
 import greenlet
 from curtsies.input import is_main_thread
@@ -53,7 +56,7 @@ class Unfinished(RequestFromCodeRunner):
 class SystemExitRequest(RequestFromCodeRunner):
     """Running code raised a SystemExit"""
 
-    def __init__(self, *args):
+    def __init__(self, *args: object) -> None:
         self.args = args
 
 
@@ -84,7 +87,11 @@ class CodeRunner:
     code greenlet
     """
 
-    def __init__(self, interp=None, request_refresh=lambda: None):
+    def __init__(
+        self,
+        interp: code.InteractiveInterpreter | None = None,
+        request_refresh: Callable[[], None] = lambda: None,
+    ) -> None:
         """
         interp is an interpreter object to use. By default a new one is
         created.
@@ -94,35 +101,39 @@ class CodeRunner:
         """
         self.interp = interp or code.InteractiveInterpreter()
         self.context = contextvars.copy_context()
-        self.source = None
+        self.source: str | None = None
         self.main_context = greenlet.getcurrent()
-        self.code_context = None
+        self.code_context: greenlet.greenlet | None = None
         self.request_refresh = request_refresh
         # waiting for response from main thread
         self.code_is_waiting = False
         # sigint happened while in main thread
         self.sigint_happened_in_main_context = False
-        self.orig_sigint_handler = None
+        self.orig_sigint_handler: (
+            int | Callable[[int, FrameType | None], object] | None
+        ) = None
 
     @property
-    def running(self):
+    def running(self) -> greenlet.greenlet | str | None:
         """Returns greenlet if code has been loaded greenlet has been
         started"""
         return self.source and self.code_context
 
-    def load_code(self, source):
+    def load_code(self, source: str) -> None:
         """Prep code to be run"""
         assert self.source is None, (
             "you shouldn't load code when some is " "already running"
         )
         self.source = source
 
-    def _unload_code(self):
+    def _unload_code(self) -> None:
         """Called when done running code"""
         self.source = None
         self.code_is_waiting = False
 
-    def run_code(self, for_code=None):
+    def run_code(
+        self, for_code: str | None = None
+    ) -> Literal[False] | Done | Unfinished:
         """Returns Truthy values if code finishes, False otherwise
 
         if for_code is provided, send that value to the code greenlet
@@ -168,8 +179,9 @@ class CodeRunner:
             self.code_context = None
             self._unload_code()
             raise SystemExitFromCodeRunner(request.args)
+        raise ValueError(f"Unsupported request: {request!r}")
 
-    def sigint_handler(self, *args):
+    def sigint_handler(self, signum: int, frame: FrameType | None) -> None:
         """SIGINT handler to use while code is running or request being
         fulfilled"""
         if self.code_context and greenlet.getcurrent() is self.code_context:
@@ -182,17 +194,20 @@ class CodeRunner:
             )
             self.sigint_happened_in_main_context = True
 
-    def _blocking_run_code(self):
+    def _blocking_run_code(self) -> Unfinished | Done | SystemExitRequest:
         try:
+            assert self.source is not None
             unfinished = self.interp.runsource(self.source)
         except SystemExit as e:
             return SystemExitRequest(*e.args)
         return Unfinished() if unfinished else Done()
 
-    def _run_code_in_context(self):
+    def _run_code_in_context(self) -> Unfinished | Done | SystemExitRequest:
         return self.context.run(self._blocking_run_code)
 
-    def request_from_main_context(self, force_refresh=False):
+    def request_from_main_context(
+        self, force_refresh: bool = False
+    ) -> str | None:
         """Return the argument passed in to .run_code(for_code)
 
         Nothing means calls to run_code must be... ???
@@ -203,11 +218,16 @@ class CodeRunner:
             value = self.main_context.switch(Wait())
         if value is SigintHappened:
             raise KeyboardInterrupt()
-        return value
+        return cast(str | None, value)
 
 
 class FakeOutput:
-    def __init__(self, coderunner, on_write, real_fileobj):
+    def __init__(
+        self,
+        coderunner: CodeRunner,
+        on_write: Callable[[str], object],
+        real_fileobj: TextIO | None,
+    ) -> None:
         """Fakes sys.stdout or sys.stderr
 
         on_write should always take unicode
@@ -219,26 +239,28 @@ class FakeOutput:
         self.on_write = on_write
         self._real_fileobj = real_fileobj
 
-    def write(self, s, *args, **kwargs):
-        self.on_write(s, *args, **kwargs)
+    def write(self, s: str) -> str | None:
+        self.on_write(s)
         return self.coderunner.request_from_main_context(force_refresh=True)
 
     # Some applications which use curses require that sys.stdout
     # have a method called fileno. One example is pwntools. This
     # is not a widespread issue, but is annoying.
-    def fileno(self):
+    def fileno(self) -> int:
+        assert self._real_fileobj is not None
         return self._real_fileobj.fileno()
 
-    def writelines(self, l):
+    def writelines(self, l: Iterable[str]) -> None:
         for s in l:
             self.write(s)
 
-    def flush(self):
+    def flush(self) -> None:
         pass
 
-    def isatty(self):
+    def isatty(self) -> bool:
         return True
 
     @property
-    def encoding(self):
+    def encoding(self) -> str:
+        assert self._real_fileobj is not None
         return self._real_fileobj.encoding

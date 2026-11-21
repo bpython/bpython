@@ -1,10 +1,11 @@
 import sys
 from codeop import CommandCompiler
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Protocol, Unpack
 
 from curtsies.formatstring import FmtStr
 from pygments.formatter import Formatter
+from pygments.lexer import Lexer
 from pygments.lexers import get_lexer_by_name
 from pygments.token import (
     Comment,
@@ -23,7 +24,13 @@ from pygments.token import (
 )
 
 from ..curtsiesfrontend.parse import parse
+from ..formatter import FormatterOptions
 from ..repl import Interpreter as ReplInterpreter
+
+
+class FormattedWriter(Protocol):
+    def write(self, value: FmtStr, /) -> object: ...
+
 
 default_colors = {
     Generic.Error: "R",
@@ -46,7 +53,7 @@ default_colors = {
 }
 
 
-class BPythonFormatter(Formatter):
+class BPythonFormatter(Formatter[str]):
     """This is subclassed from the custom formatter for bpython.  Its format()
     method receives the tokensource and outfile params passed to it from the
     Pygments highlight() method and slops them into the appropriate format
@@ -60,18 +67,23 @@ class BPythonFormatter(Formatter):
     def __init__(
         self,
         color_scheme: dict[_TokenType, str],
-        **options: str | bool | None,
+        **options: Unpack[FormatterOptions],
     ) -> None:
         self.f_strings = {k: f"\x01{v}" for k, v in color_scheme.items()}
-        # FIXME: mypy currently fails to handle this properly
-        super().__init__(**options)  # type: ignore
+        super().__init__(**options)
 
-    def format(self, tokensource, outfile):
+    def format(
+        self,
+        tokensource: Iterable[tuple[_TokenType, str]],
+        outfile: FormattedWriter,
+    ) -> None:
         o = ""
 
         for token, text in tokensource:
             while token not in self.f_strings:
+                assert token is not None and token.parent is not None
                 token = token.parent
+            assert token is not None
             o += f"{self.f_strings[token]}\x03{text}\x04"
         outfile.write(parse(o.rstrip()))
 
@@ -88,16 +100,11 @@ class Interp(ReplInterpreter):
         """
         super().__init__(locals)
 
-        # typically changed after being instantiated
-        # but used when interpreter used corresponding REPL
-        def write(err_line: str | FmtStr) -> None:
-            """Default stderr handler for tracebacks
-
-            Accepts FmtStrs so interpreters can output them"""
-            sys.stderr.write(str(err_line))
-
-        self.write = write  # type: ignore
         self.outfile = self
+
+    def write(self, data: str | FmtStr) -> None:
+        """Default stderr handler, replaced by the frontend when attached."""
+        sys.stderr.write(str(data))
 
     def writetb(self, lines: Iterable[str]) -> None:
         tbtext = "".join(lines)
@@ -105,8 +112,7 @@ class Interp(ReplInterpreter):
         self.format(tbtext, lexer)
         # TODO for tracebacks get_lexer_by_name("pytb", stripall=True)
 
-    def format(self, tbtext: str, lexer: Any) -> None:
-        # FIXME: lexer should be "Lexer"
+    def format(self, tbtext: str, lexer: Lexer) -> None:
         traceback_informative_formatter = BPythonFormatter(default_colors)
         traceback_code_formatter = BPythonFormatter({Token: "d"})
 

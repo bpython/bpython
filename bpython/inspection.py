@@ -27,7 +27,15 @@ import pydoc
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from types import MemberDescriptorType, TracebackType
+from types import (
+    CodeType,
+    FrameType,
+    FunctionType,
+    MemberDescriptorType,
+    MethodType,
+    ModuleType,
+    TracebackType,
+)
 from typing import (
     Any,
     ContextManager,
@@ -173,7 +181,7 @@ def parsekeywordpairs(signature: str) -> dict[str, str]:
     return {item[0]: "".join(item[2:]) for item in stack if len(item) >= 3}
 
 
-def _fix_default_values(f: Callable, argspec: ArgSpec) -> ArgSpec:
+def _fix_default_values(f: Callable[..., Any], argspec: ArgSpec) -> ArgSpec:
     """Functions taking default arguments that are references to other objects
     will cause breakage, so we swap out the object itself with the name it was
     referenced with in the source by parsing the source itself!"""
@@ -220,7 +228,7 @@ _getpydocspec_re = LazyReCompile(
 )
 
 
-def _getpydocspec(f: Callable) -> ArgSpec | None:
+def _getpydocspec(f: Callable[..., Any]) -> ArgSpec | None:
     try:
         argspec = pydoc.getdoc(f)
     except NameError:
@@ -234,10 +242,10 @@ def _getpydocspec(f: Callable) -> ArgSpec | None:
         return None
 
     args = []
-    defaults = []
+    defaults: list[_Repr] = []
     varargs = varkwargs = None
     kwonly_args = []
-    kwonly_defaults = {}
+    kwonly_defaults: dict[str, _Repr] = {}
     for arg in s.group(2).split(","):
         arg = arg.strip()
         if arg.startswith("**"):
@@ -263,7 +271,7 @@ def _getpydocspec(f: Callable) -> ArgSpec | None:
     )
 
 
-def getfuncprops(func: str, f: Callable) -> FuncProps | None:
+def getfuncprops(func: str, f: Callable[..., Any]) -> FuncProps | None:
     # Check if it's a real bound method or if it's implicitly calling __init__
     # (i.e. FooClass(...) and not FooClass.__init__(...) -- the former would
     # not take 'self', the latter would:
@@ -309,7 +317,7 @@ def is_eval_safe_name(string: str) -> bool:
     )
 
 
-def _get_argspec_from_signature(f: Callable) -> ArgSpec:
+def _get_argspec_from_signature(f: Callable[..., Any]) -> ArgSpec:
     """Get callable signature from inspect.signature in argspec format.
 
     inspect.signature is a Python 3 only function that returns the signature of
@@ -321,9 +329,9 @@ def _get_argspec_from_signature(f: Callable) -> ArgSpec:
     args = []
     varargs = None
     varkwargs = None
-    defaults = []
+    defaults: list[_Repr] = []
     kwonly = []
-    kwonly_defaults = {}
+    kwonly_defaults: dict[str, _Repr] = {}
     annotations = {}
 
     # We use signature here instead of getfullargspec as the latter also returns
@@ -333,17 +341,19 @@ def _get_argspec_from_signature(f: Callable) -> ArgSpec:
         if parameter.annotation is not parameter.empty:
             annotations[parameter.name] = parameter.annotation
 
-        if parameter.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD:
+        if parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        ):
             args.append(parameter.name)
             if parameter.default is not parameter.empty:
-                defaults.append(parameter.default)
-        elif parameter.kind == inspect.Parameter.POSITIONAL_ONLY:
-            args.append(parameter.name)
+                defaults.append(_Repr(repr(parameter.default)))
         elif parameter.kind == inspect.Parameter.VAR_POSITIONAL:
             varargs = parameter.name
         elif parameter.kind == inspect.Parameter.KEYWORD_ONLY:
             kwonly.append(parameter.name)
-            kwonly_defaults[parameter.name] = parameter.default
+            if parameter.default is not parameter.empty:
+                kwonly_defaults[parameter.name] = _Repr(repr(parameter.default))
         elif parameter.kind == inspect.Parameter.VAR_KEYWORD:
             varkwargs = parameter.name
 
@@ -361,7 +371,18 @@ def _get_argspec_from_signature(f: Callable) -> ArgSpec:
 _get_encoding_line_re = LazyReCompile(r"^.*coding[:=]\s*([-\w.]+).*$")
 
 
-def get_encoding(obj) -> str:
+def get_encoding(
+    obj: (
+        ModuleType
+        | type[object]
+        | MethodType
+        | FunctionType
+        | TracebackType
+        | FrameType
+        | CodeType
+        | Callable[..., Any]
+    ),
+) -> str:
     """Try to obtain encoding information of the source of an object."""
     for line in inspect.findsource(obj)[0][:2]:
         m = _get_encoding_line_re.search(line)
@@ -389,7 +410,9 @@ def getattr_safe(obj: Any, name: str) -> Any:
         result = getattr(obj, name)
     # classmethods are safe to access (see #966)
     if isinstance(result, (classmethod, staticmethod)):
-        result = result.__get__(obj, obj)
+        result = result.__get__(
+            obj, obj if isinstance(obj, type) else type(obj)
+        )
     return result
 
 
