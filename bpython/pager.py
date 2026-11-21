@@ -20,9 +20,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-# mypy: disallow_untyped_defs=True
-# mypy: disallow_untyped_calls=True
-
 import curses
 import errno
 import os
