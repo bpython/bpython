@@ -63,6 +63,9 @@ files = ["bpython"]
 module = ["jedi", "urwid", "twisted.*"]
 ignore_missing_imports = true
 
+[tool.ruff]
+exclude = ["bpython/test/fodder"]
+
 [tool.black]
 line-length = 80
 include = '\.pyi?$'

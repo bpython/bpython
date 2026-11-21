@@ -38,9 +38,7 @@ class TestCurtsiesRepl(TestCase):
         self.repl = create_repl()
 
     def cfwp(self, source):
-        return interpreter.code_finished_will_parse(
-            source, self.repl.interp.compile
-        )
+        return interpreter.code_finished_will_parse(source, self.repl.interp.compile)
 
     def test_code_finished_will_parse(self):
         self.repl.buffer = ["1 + 1"]
@@ -110,9 +108,7 @@ class TestCurtsiesReplTab(TestCase):
         def add_matches(*args, **kwargs):
             self.repl.matches_iter.matches = ["aaa", "aab", "aac"]
 
-        self.repl.complete = mock.Mock(
-            side_effect=add_matches, return_value=True
-        )
+        self.repl.complete = mock.Mock(side_effect=add_matches, return_value=True)
 
     def test_tab_with_no_matches_triggers_completion(self):
         self.repl._current_line = " asdf"
@@ -229,9 +225,7 @@ def captured_output():
 
 def create_repl(**kwargs):
     config = setup_config({"editor": "true"})
-    repl = curtsiesrepl.BaseRepl(
-        config, cast(CursorAwareWindow, None), **kwargs
-    )
+    repl = curtsiesrepl.BaseRepl(config, cast(CursorAwareWindow, None), **kwargs)
     os.environ["PAGER"] = "true"
     os.environ.pop("PYTHONSTARTUP", None)
     repl.width = 50
@@ -483,8 +477,7 @@ class TestCurtsiesPasteEvents(TestCase):
         """Paste source as the key events curtsies would report for it"""
         p = events.PasteEvent()
         p.events = [
-            {" ": "<SPACE>", "\t": "<TAB>", "\n": "<Ctrl-j>"}.get(c, c)
-            for c in source
+            {" ": "<SPACE>", "\t": "<TAB>", "\n": "<Ctrl-j>"}.get(c, c) for c in source
         ]
         self.repl.process_event(p)
         return [

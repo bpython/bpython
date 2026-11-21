@@ -84,8 +84,7 @@ if using_sphinx:
             (
                 "today=",
                 None,
-                "How to format the current date, used as the "
-                "replacement for |today|",
+                "How to format the current date, used as the replacement for |today|",
             ),
             ("link-index", "i", "Link index.html to the master doc"),
             ("copyright", None, "The copyright string"),
@@ -200,9 +199,7 @@ if using_sphinx:
                         )
                         app.build(force_all=self.all_files)
                         if app.statuscode:
-                            raise ExecError(
-                                "caused by %s builder." % app.builder.name
-                            )
+                            raise ExecError("caused by %s builder." % app.builder.name)
                 except Exception as exc:
                     handle_exception(app, self, exc, sys.stderr)
                     if not self.pdb:
@@ -285,13 +282,7 @@ if version == "unknown":
     try:
         # get version from existing version file
         with open(version_file) as vf:
-            version = (
-                vf.read()
-                .strip()
-                .split("=")[-1]
-                .replace("'", "")
-                .replace('"', "")
-            )
+            version = vf.read().strip().split("=")[-1].replace("'", "").replace('"', "")
         version = version.strip()
     except OSError:
         pass

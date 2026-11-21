@@ -19,12 +19,8 @@ def setup_config(conf):
 
 
 def create_repl(brackets_enabled=False, **kwargs):
-    config = setup_config(
-        {"editor": "true", "brackets_completion": brackets_enabled}
-    )
-    repl = curtsiesrepl.BaseRepl(
-        config, cast(CursorAwareWindow, None), **kwargs
-    )
+    config = setup_config({"editor": "true", "brackets_completion": brackets_enabled})
+    repl = curtsiesrepl.BaseRepl(config, cast(CursorAwareWindow, None), **kwargs)
     os.environ["PAGER"] = "true"
     os.environ.pop("PYTHONSTARTUP", None)
     repl.width = 50
@@ -82,9 +78,7 @@ class TestBracketCompletionEnabled(TestCase):
         self.repl.current_line = "s = s.connect('localhost', 8080)"
         self.repl.cursor_offset = 14
         self.repl.process_event("(")
-        self.assertEqual(
-            self.repl._current_line, "s = s.connect(('localhost', 8080)"
-        )
+        self.assertEqual(self.repl._current_line, "s = s.connect(('localhost', 8080)")
         self.assertEqual(self.repl._cursor_offset, 15)
 
     def test_brackets_deletion_on_backspace(self):
@@ -97,9 +91,7 @@ class TestBracketCompletionEnabled(TestCase):
     def test_brackets_deletion_on_backspace_nested(self):
         self.repl.current_line = '([{""}])'
         self.repl.cursor_offset = 4
-        self.process_multiple_events(
-            ["<BACKSPACE>", "<BACKSPACE>", "<BACKSPACE>"]
-        )
+        self.process_multiple_events(["<BACKSPACE>", "<BACKSPACE>", "<BACKSPACE>"])
         self.assertEqual(self.repl._current_line, "()")
         self.assertEqual(self.repl.cursor_offset, 1)
 
@@ -148,8 +140,6 @@ class TestBracketCompletionDisabled(TestCase):
     def test_brackets_deletion_on_backspace_nested(self):
         self.repl.current_line = '([{""}])'
         self.repl.cursor_offset = 4
-        self.process_multiple_events(
-            ["<BACKSPACE>", "<BACKSPACE>", "<BACKSPACE>"]
-        )
+        self.process_multiple_events(["<BACKSPACE>", "<BACKSPACE>", "<BACKSPACE>"])
         self.assertEqual(self.repl._current_line, "()")
         self.assertEqual(self.repl.cursor_offset, 1)

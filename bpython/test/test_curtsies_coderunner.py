@@ -17,8 +17,7 @@ class TestCodeRunner(unittest.TestCase):
 
     def test_simple(self):
         c = CodeRunner(
-            request_refresh=lambda: self.orig_stdout.flush()
-            or self.orig_stderr.flush()
+            request_refresh=lambda: self.orig_stdout.flush() or self.orig_stderr.flush()
         )
         stdout = FakeOutput(c, lambda *args, **kwargs: None, None)
         stderr = FakeOutput(c, lambda *args, **kwargs: None, None)
@@ -31,8 +30,7 @@ class TestCodeRunner(unittest.TestCase):
 
     def test_exception(self):
         c = CodeRunner(
-            request_refresh=lambda: self.orig_stdout.flush()
-            or self.orig_stderr.flush()
+            request_refresh=lambda: self.orig_stdout.flush() or self.orig_stderr.flush()
         )
 
         def ctrlc():

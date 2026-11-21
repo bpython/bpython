@@ -5,18 +5,20 @@ on:
   pull_request:
 
 jobs:
-  black:
+  ruff:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Set up Python
         uses: actions/setup-python@v7
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install black codespell
-      - name: Check with black
-        run: black --check .
+        with:
+          python-version: "3.x"
+      - name: Run "ruff format"
+        uses: astral-sh/ruff-action@v4.1.0
+        with:
+          args: "format --check --diff"
+      - name: Run "ruff check"
+        uses: astral-sh/ruff-action@v4.1.0
 
   codespell:
     runs-on: ubuntu-latest

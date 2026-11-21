@@ -21,13 +21,9 @@ def get_fodder_source(test_name):
     )
 
     if not orig:
-        raise ValueError(
-            f"Can't locate test {test_name} in original fodder file"
-        )
+        raise ValueError(f"Can't locate test {test_name} in original fodder file")
     if not xformed:
-        raise ValueError(
-            f"Can't locate test {test_name} in processed fodder file"
-        )
+        raise ValueError(f"Can't locate test {test_name} in processed fodder file")
     return orig.group(1), xformed.group(1)
 
 
@@ -85,15 +81,13 @@ class TestPreprocessing(unittest.TestCase):
         self.assertIndented("blank_lines_in_for_loop")
 
     @unittest.skip(
-        "More advanced technique required: need to try compiling and "
-        "backtracking"
+        "More advanced technique required: need to try compiling and backtracking"
     )
     def test_blank_line_in_try_catch(self):
         self.assertIndented("blank_line_in_try_catch")
 
     @unittest.skip(
-        "More advanced technique required: need to try compiling and "
-        "backtracking"
+        "More advanced technique required: need to try compiling and backtracking"
     )
     def test_blank_line_in_try_catch_else(self):
         self.assertIndented("blank_line_in_try_catch_else")

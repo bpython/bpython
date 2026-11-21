@@ -199,9 +199,7 @@ class TestManualReadline(unittest.TestCase):
             raise ValueError("Need to use '|' to specify cursor")
 
         stages = [(s.index("|"), s.replace("|", "")) for s in strings]
-        for (initial_pos, initial), (final_pos, final) in zip(
-            stages[:-1], stages[1:]
-        ):
+        for (initial_pos, initial), (final_pos, final) in zip(stages[:-1], stages[1:]):
             self.assertEqual(func(initial_pos, initial), (final_pos, final))
 
     def try_stages_kill(self, strings, func):
@@ -209,12 +207,8 @@ class TestManualReadline(unittest.TestCase):
             raise ValueError("Need to use '|' to specify cursor")
 
         stages = [(s.index("|"), s.replace("|", "")) for s in strings]
-        for (initial_pos, initial), (final_pos, final) in zip(
-            stages[:-1], stages[1:]
-        ):
-            self.assertEqual(
-                func(initial_pos, initial)[:-1], (final_pos, final)
-            )
+        for (initial_pos, initial), (final_pos, final) in zip(stages[:-1], stages[1:]):
+            self.assertEqual(func(initial_pos, initial)[:-1], (final_pos, final))
 
     def test_transpose_character_before_cursor(self):
         self.try_stages(
@@ -263,9 +257,7 @@ class TestManualReadline(unittest.TestCase):
             delete_word_from_cursor_back,
         )
 
-        self.try_stages_kill(
-            [" (( asdf |", " (( |", "|"], delete_word_from_cursor_back
-        )
+        self.try_stages_kill([" (( asdf |", " (( |", "|"], delete_word_from_cursor_back)
 
 
 class TestEdits(unittest.TestCase):
@@ -279,9 +271,7 @@ class TestEdits(unittest.TestCase):
         self.edits.add("a", f)
         self.assertIn("a", self.edits)
         self.assertEqual(self.edits["a"], f)
-        self.assertEqual(
-            self.edits.call("a", cursor_offset=3, line="hello"), ("hi", 2)
-        )
+        self.assertEqual(self.edits.call("a", cursor_offset=3, line="hello"), ("hi", 2))
         with self.assertRaises(KeyError):
             self.edits["b"]
         with self.assertRaises(KeyError):

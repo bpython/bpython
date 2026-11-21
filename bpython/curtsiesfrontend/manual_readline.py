@@ -51,9 +51,7 @@ class AbstractEdits:
         cut_buffer_edits: dict[str, CutEdit] | None = None,
     ) -> None:
         self.simple_edits = {} if simple_edits is None else simple_edits
-        self.cut_buffer_edits = (
-            {} if cut_buffer_edits is None else cut_buffer_edits
-        )
+        self.cut_buffer_edits = {} if cut_buffer_edits is None else cut_buffer_edits
         self.awaiting_config: dict[str, Edit] = {}
 
     def add(self, key: str, func: Edit, overwrite: bool = False) -> None:
@@ -84,9 +82,7 @@ class AbstractEdits:
 
     def add_config_attr(self, config_attr: str, func: Edit) -> None:
         if config_attr in self.awaiting_config:
-            raise ValueError(
-                f"config attribute {config_attr!r} already has a mapping"
-            )
+            raise ValueError(f"config attribute {config_attr!r} already has a mapping")
         self.awaiting_config[config_attr] = func
 
     def call(self, key: str, **kwargs: Unpack[EditArguments]) -> EditResult:
@@ -164,9 +160,7 @@ class UnconfiguredEdits(AbstractEdits):
             key_dispatch,
         )
 
-    def on(
-        self, key: str | None = None, config: str | None = None
-    ) -> Callable[[E], E]:
+    def on(self, key: str | None = None, config: str | None = None) -> Callable[[E], E]:
         if not ((key is None) ^ (config is None)):
             raise ValueError("Must use exactly one of key, config")
         if key is not None:
@@ -273,9 +267,7 @@ def backspace(cursor_offset: int, line: str) -> tuple[int, str]:
     # removes opening bracket along with closing bracket
     # if there is nothing between them
     # TODO: could not get config value here, works even without -B option
-    on_closing_char, pair_close = cursor_on_closing_char_pair(
-        cursor_offset, line
-    )
+    on_closing_char, pair_close = cursor_on_closing_char_pair(cursor_offset, line)
     if on_closing_char and pair_close:
         return (
             cursor_offset - 1,
@@ -311,9 +303,7 @@ delete_word_to_cursor_re = LazyReCompile(r"\s\S")
 
 @edit_keys.on(config="clear_word_key")
 @kills_behind
-def delete_word_to_cursor(
-    cursor_offset: int, line: str
-) -> tuple[int, str, str]:
+def delete_word_to_cursor(cursor_offset: int, line: str) -> tuple[int, str, str]:
     start = 0
     for match in delete_word_to_cursor_re.finditer(line[:cursor_offset]):
         start = match.start() + 1
@@ -346,9 +336,7 @@ def yank_prev_killed_text(
 
 
 @edit_keys.on(config="transpose_chars_key")
-def transpose_character_before_cursor(
-    cursor_offset: int, line: str
-) -> tuple[int, str]:
+def transpose_character_before_cursor(cursor_offset: int, line: str) -> tuple[int, str]:
     if cursor_offset < 2:
         return cursor_offset, line
     if cursor_offset == len(line):
@@ -363,9 +351,7 @@ def transpose_character_before_cursor(
 
 
 @edit_keys.on("<Esc+t>")
-def transpose_word_before_cursor(
-    cursor_offset: int, line: str
-) -> tuple[int, str]:
+def transpose_word_before_cursor(cursor_offset: int, line: str) -> tuple[int, str]:
     return cursor_offset, line  # TODO Not implemented
 
 
@@ -381,9 +367,7 @@ def uppercase_next_word(cursor_offset: int, line: str) -> tuple[int, str]:
 
 @edit_keys.on(config="cut_to_buffer_key")
 @kills_ahead
-def delete_from_cursor_forward(
-    cursor_offset: int, line: str
-) -> tuple[int, str, str]:
+def delete_from_cursor_forward(cursor_offset: int, line: str) -> tuple[int, str, str]:
     return cursor_offset, line[:cursor_offset], line[cursor_offset:]
 
 
@@ -398,9 +382,7 @@ delete_word_from_cursor_back_re = LazyReCompile(r"^|\b\w")
 @edit_keys.on("<Esc+BACKSPACE>")
 @edit_keys.on("<Meta-BACKSPACE>")
 @kills_behind
-def delete_word_from_cursor_back(
-    cursor_offset: int, line: str
-) -> tuple[int, str, str]:
+def delete_word_from_cursor_back(cursor_offset: int, line: str) -> tuple[int, str, str]:
     """Whatever my option-delete does in bash on my mac"""
     if not line:
         return cursor_offset, line, ""

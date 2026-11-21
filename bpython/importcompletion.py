@@ -69,9 +69,7 @@ class ModuleGatherer:
         # Set of (st_dev, st_ino) to compare against so that paths are not repeated
         self.paths: set[_LoadedInode] = set()
         # Patterns to skip
-        self.skiplist: Sequence[str] = (
-            skiplist if skiplist is not None else tuple()
-        )
+        self.skiplist: Sequence[str] = skiplist if skiplist is not None else tuple()
         self.fully_loaded = False
 
         if paths is None:
@@ -113,9 +111,7 @@ class ModuleGatherer:
                 and f"{module_name}.{name}" in sys.modules
             }
         else:
-            matches = {
-                name for name in dir(module) if name.startswith(name_after_dot)
-            }
+            matches = {name for name in dir(module) if name.startswith(name_after_dot)}
         module_part = cw.rpartition(".")[0]
         if module_part:
             matches = {f"{module_part}.{m}" for m in matches}
@@ -141,9 +137,7 @@ class ModuleGatherer:
             import_import = current_from_import_import(cursor_offset, line)
             if import_import is not None:
                 # `from a import <b|>` completion
-                matches = self.module_matches(
-                    import_import.word, from_import_from.word
-                )
+                matches = self.module_matches(import_import.word, from_import_from.word)
                 matches.update(
                     self.attr_matches(import_import.word, from_import_from.word)
                 )
@@ -217,9 +211,7 @@ class ModuleGatherer:
                         if spec is None:
                             continue
                         if spec.submodule_search_locations is not None:
-                            package_pathname = spec.submodule_search_locations[
-                                0
-                            ]
+                            package_pathname = spec.submodule_search_locations[0]
                 except (ImportError, OSError, SyntaxError, UnicodeEncodeError):
                     # UnicodeEncodeError happens with Python 3 when there is a filename in some invalid encoding
                     continue
@@ -244,9 +236,7 @@ class ModuleGatherer:
             return
         yield None  # take a break to avoid unresponsiveness
 
-    def find_all_modules(
-        self, paths: Iterable[Path]
-    ) -> Generator[None, None, None]:
+    def find_all_modules(self, paths: Iterable[Path]) -> Generator[None, None, None]:
         """Return a list with all modules in `path`, which should be a list of
         directory names. If path is not given, sys.path will be used."""
 

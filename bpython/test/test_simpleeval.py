@@ -101,9 +101,7 @@ class TestEvaluateCurrentExpression(unittest.TestCase):
         assert line.count("|") == 1
         cursor_offset = line.find("|")
         line = line.replace("|", "")
-        self.assertEqual(
-            evaluate_current_expression(cursor_offset, line, ns), value
-        )
+        self.assertEqual(evaluate_current_expression(cursor_offset, line, ns), value)
 
     def assertCannotEval(self, line, ns=None):
         assert line.count("|") == 1

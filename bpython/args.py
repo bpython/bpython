@@ -69,7 +69,11 @@ def copyright_banner() -> str:
 
 
 def log_version(module: ModuleType, name: str) -> None:
-    logger.info("%s: %s", name, module.__version__ if hasattr(module, "__version__") else "unknown version")  # type: ignore
+    logger.info(
+        "%s: %s",
+        name,
+        module.__version__ if hasattr(module, "__version__") else "unknown version",
+    )  # type: ignore
 
 
 Options = tuple[str, str | None, Callable[[argparse._ArgumentGroup], None]]
@@ -191,9 +195,7 @@ def parse(
     if options.log_output:
         handler = logging.FileHandler(filename=options.log_output)
         handler.setFormatter(
-            logging.Formatter(
-                "%(asctime)s: %(name)s: %(levelname)s: %(message)s"
-            )
+            logging.Formatter("%(asctime)s: %(name)s: %(levelname)s: %(message)s")
         )
         bpython_logger.addHandler(handler)
         curtsies_logger.addHandler(handler)
@@ -252,9 +254,7 @@ def parse(
     return Config(options.config), options, options.args
 
 
-def exec_code(
-    interpreter: code.InteractiveInterpreter, args: list[str]
-) -> None:
+def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None:
     """
     Helper to execute code in a given interpreter, e.g. to implement the behavior of python3 [-i] file.py
 

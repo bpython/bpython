@@ -125,9 +125,7 @@ class Interp(ReplInterpreter):
                     traceback_code_formatter.format(cur_line, self.outfile)
                     no_format_mode = False
                 else:
-                    traceback_informative_formatter.format(
-                        cur_line, self.outfile
-                    )
+                    traceback_informative_formatter.format(cur_line, self.outfile)
                 cur_line = []
             elif text == "    " and len(cur_line) == 0:
                 no_format_mode = True
@@ -137,9 +135,7 @@ class Interp(ReplInterpreter):
         assert cur_line == [], cur_line
 
 
-def code_finished_will_parse(
-    s: str, compiler: CommandCompiler
-) -> tuple[bool, bool]:
+def code_finished_will_parse(s: str, compiler: CommandCompiler) -> tuple[bool, bool]:
     """Returns a tuple of whether the buffer could be complete and whether it
     will parse
 

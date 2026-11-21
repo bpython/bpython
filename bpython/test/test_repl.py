@@ -308,9 +308,7 @@ class TestGetSource(unittest.TestCase):
     def test_current_function(self):
         self.set_input_line("INPUTLINE")
         self.repl.current_func = inspect.getsource
-        self.assertIn(
-            "text of the source code", self.repl.get_source_of_current_name()
-        )
+        self.assertIn("text of the source code", self.repl.get_source_of_current_name())
 
         self.assert_get_source_error_for_current_function(
             [], "No source code found for INPUTLINE"
@@ -499,9 +497,7 @@ class TestRepl(unittest.TestCase):
 
         self.assertTrue(self.repl.complete())
         self.assertTrue(hasattr(self.repl.matches_iter, "matches"))
-        self.assertEqual(
-            self.repl.matches_iter.matches, ["abc=", "abd=", "abs("]
-        )
+        self.assertEqual(self.repl.matches_iter.matches, ["abc=", "abd=", "abs("])
 
     def test_parameter_advanced_on_class(self):
         self.repl = FakeRepl(
@@ -533,9 +529,7 @@ class TestRepl(unittest.TestCase):
         ):
             self.assertTrue(self.repl.complete())
             self.assertTrue(hasattr(self.repl.matches_iter, "matches"))
-            self.assertEqual(
-                self.repl.matches_iter.matches, ["apple2=", "apple="]
-            )
+            self.assertEqual(self.repl.matches_iter.matches, ["apple2=", "apple="])
 
 
 if __name__ == "__main__":

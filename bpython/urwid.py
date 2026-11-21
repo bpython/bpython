@@ -236,9 +236,7 @@ class Statusbar:
         self.edit.set_caption(("main", s or "?"))
         self.edit.set_edit_text("")
         # hide the text and display the edit widget
-        self.widget.contents[:] = [
-            (self.edit, (urwid.WHSettings.WEIGHT, 1, False))
-        ]
+        self.widget.contents[:] = [(self.edit, (urwid.WHSettings.WEIGHT, 1, False))]
         self.widget.focus_position = 0
 
     def settext(self, s: str, permanent: bool = False) -> None:
@@ -249,9 +247,7 @@ class Statusbar:
         self._reset_timer()
 
         # hide the edit and display the text widget
-        self.widget.contents[:] = [
-            (self.text, (urwid.WHSettings.WEIGHT, 1, False))
-        ]
+        self.widget.contents[:] = [(self.text, (urwid.WHSettings.WEIGHT, 1, False))]
 
         self.text.set_text(("main", s))
         if permanent:
@@ -261,9 +257,7 @@ class Statusbar:
         """Clear the status bar."""
         self.settext("")
 
-    def _on_prompt_enter(
-        self, edit: StatusbarEdit, new_text: str | None
-    ) -> None:
+    def _on_prompt_enter(self, edit: StatusbarEdit, new_text: str | None) -> None:
         """Reset the statusbar and pass the input from the prompt to the caller
         via 'prompt_result'."""
         self.settext(self.s)
@@ -279,9 +273,7 @@ def decoding_input_filter(
     """Input filter for urwid which decodes each key with the locale's
     preferred encoding.'"""
     encoding = locale.getpreferredencoding()
-    return [
-        key.decode(encoding) if isinstance(key, bytes) else key for key in keys
-    ]
+    return [key.decode(encoding) if isinstance(key, bytes) else key for key in keys]
 
 
 def format_tokens(
@@ -549,9 +541,7 @@ class Tooltip(urwid.Widget):
 
         return self.bottom_w.mouse_event(size, event, button, col, row, focus)
 
-    def get_cursor_coords(
-        self, size: tuple[int, int]
-    ) -> tuple[int, int] | None:
+    def get_cursor_coords(self, size: tuple[int, int]) -> tuple[int, int] | None:
         return self.bottom_w.get_cursor_coords(size)
 
     def render(self, size: WidgetSize, focus: bool = False) -> urwid.Canvas:
@@ -604,9 +594,7 @@ class URWIDInteraction(repl.Interaction):
         self,
         config: Config,
         statusbar: Statusbar,
-        frame: urwid.Frame[
-            AbstractBoxWidget, AbstractFlowWidget, AbstractFlowWidget
-        ],
+        frame: urwid.Frame[AbstractBoxWidget, AbstractFlowWidget, AbstractFlowWidget],
     ) -> None:
         super().__init__(config)
         self.statusbar = statusbar
@@ -619,9 +607,7 @@ class URWIDInteraction(repl.Interaction):
         result = self._prompt_sync(q, single=True)
         return result is not None and result.lower() in ("y", "yes")
 
-    def notify(
-        self, s: str, n: float = 10, wait_for_keypress: bool = False
-    ) -> None:
+    def notify(self, s: str, n: float = 10, wait_for_keypress: bool = False) -> None:
         return self.statusbar.message(s, n)
 
     def prompt(
@@ -717,9 +703,7 @@ class URWIDRepl(repl.Repl):
             self.main_loop,
         )
         self.frame.footer = self.statusbar.widget
-        self.interact = URWIDInteraction(
-            self.config, self.statusbar, self.frame
-        )
+        self.interact = URWIDInteraction(self.config, self.statusbar, self.frame)
 
         self.edits: list[BPythonEdit] = []
         self.edit: BPythonEdit | None = None
@@ -779,9 +763,7 @@ class URWIDRepl(repl.Repl):
         if self._redraw_handle is None:
             self.main_loop.draw_screen()
 
-            def maybe_redraw(
-                loop: urwid.MainLoop, self: "URWIDRepl | None"
-            ) -> None:
+            def maybe_redraw(loop: urwid.MainLoop, self: "URWIDRepl | None") -> None:
                 assert self is not None
                 if self._redraw_pending:
                     loop.draw_screen()
@@ -944,9 +926,7 @@ class URWIDRepl(repl.Repl):
                 attr_map: dict[Hashable, Hashable] = {}
                 focus_map: dict[Hashable, Hashable] = {"main": "operator"}
                 texts = [
-                    urwid.AttrMap(
-                        urwid.Text(("main", match)), attr_map, focus_map
-                    )
+                    urwid.AttrMap(urwid.Text(("main", match)), attr_map, focus_map)
                     for match in self.matches_iter.matches
                 ]
                 width = max(text.original_widget.pack()[0] for text in texts)
@@ -966,9 +946,7 @@ class URWIDRepl(repl.Repl):
             docstring = self.docstring
             widget_list.append(urwid.Text(("comment", docstring)))
 
-    def reprint_line(
-        self, lineno: int, tokens: list[tuple[_TokenType, str]]
-    ) -> None:
+    def reprint_line(self, lineno: int, tokens: list[tuple[_TokenType, str]]) -> None:
         edit = self.edits[-len(self.buffer) + lineno - 1]
         edit.set_edit_markup(list(format_tokens(tokens)))
 
@@ -1087,9 +1065,7 @@ class URWIDRepl(repl.Repl):
         self.edit = BPythonEdit(self.config, caption=caption)
 
         urwid.connect_signal(self.edit, "change", self.on_input_change)
-        urwid.connect_signal(
-            self.edit, "edit-pos-changed", self.on_edit_pos_changed
-        )
+        urwid.connect_signal(self.edit, "edit-pos-changed", self.on_edit_pos_changed)
         # Do this after connecting the change signal handler:
         self.edit.insert_text(4 * self.next_indentation() * " ")
         self.edits.append(self.edit)
@@ -1107,9 +1083,7 @@ class URWIDRepl(repl.Repl):
         if not self._completion_update_suppressed:
             # If we call this synchronously the get_edit_text() in repl.cw
             # still returns the old text...
-            self.main_loop.set_alarm_in(
-                0, lambda *args: self._populate_completion()
-            )
+            self.main_loop.set_alarm_in(0, lambda *args: self._populate_completion())
 
     def on_edit_pos_changed(self, edit: BPythonEdit, position: int) -> None:
         """Gets called when the cursor position inside the edit changed.
@@ -1196,9 +1170,7 @@ class URWIDRepl(repl.Repl):
             self.frame.footer,
             self.frame.focus_position,
         )
-        self.frame.body = urwid.ListBox(
-            urwid.SimpleListWalker([urwid.Text(text)])
-        )
+        self.frame.body = urwid.ListBox(urwid.SimpleListWalker([urwid.Text(text)]))
         self.frame.footer = urwid.Text("Esc, q or Enter to close")
         self.frame.focus_position = "body"
 
@@ -1515,9 +1487,7 @@ def load_urwid_command_map(config: Config) -> None:
     if config.last_output_key:
         urwid.command_map[key_dispatch[config.last_output_key]] = "last output"
     if config.copy_clipboard_key:
-        urwid.command_map[key_dispatch[config.copy_clipboard_key]] = (
-            "copy clipboard"
-        )
+        urwid.command_map[key_dispatch[config.copy_clipboard_key]] = "copy clipboard"
     urwid.command_map[key_dispatch[config.undo_key]] = "undo"
     urwid.command_map[key_dispatch[config.up_one_line_key]] = "cursor up"
     urwid.command_map[key_dispatch[config.down_one_line_key]] = "cursor down"

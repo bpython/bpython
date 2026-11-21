@@ -220,9 +220,7 @@ class Config:
             sys.stderr.write(
                 "Error: Unable to parse config file at '{}' due to an "
                 "encoding issue ({}). Please make sure to fix the encoding "
-                "of the file or remove it and then try again.\n".format(
-                    config_path, e
-                )
+                "of the file or remove it and then try again.\n".format(config_path, e)
             )
             sys.exit(1)
 
@@ -245,16 +243,12 @@ class Config:
 
             return requested_key
 
-        self.config_path = (
-            config_path.absolute() if config_path is not None else None
-        )
+        self.config_path = config_path.absolute() if config_path is not None else None
         self.hist_file = Path(config.get("general", "hist_file")).expanduser()
 
         self.dedent_after = config.getint("general", "dedent_after")
         self.tab_length = config.getint("general", "tab_length")
-        self.auto_display_list = config.getboolean(
-            "general", "auto_display_list"
-        )
+        self.auto_display_list = config.getboolean("general", "auto_display_list")
         self.syntax = config.getboolean("general", "syntax")
         self.arg_spec = config.getboolean("general", "arg_spec")
         self.paste_time = config.getfloat("general", "paste_time")
@@ -266,9 +260,7 @@ class Config:
         self.hist_length = config.getint("general", "hist_length")
         self.hist_duplicates = config.getboolean("general", "hist_duplicates")
         self.flush_output = config.getboolean("general", "flush_output")
-        self.default_autoreload = config.getboolean(
-            "general", "default_autoreload"
-        )
+        self.default_autoreload = config.getboolean("general", "default_autoreload")
         self.import_completion_skiplist = config.get(
             "general", "import_completion_skiplist"
         ).split(":")
@@ -286,9 +278,7 @@ class Config:
         self.reverse_incremental_search_key = get_key_no_doublebind(
             "reverse_incremental_search"
         )
-        self.incremental_search_key = get_key_no_doublebind(
-            "incremental_search"
-        )
+        self.incremental_search_key = get_key_no_doublebind("incremental_search")
         self.up_one_line_key = get_key_no_doublebind("up_one_line")
         self.down_one_line_key = get_key_no_doublebind("down_one_line")
         self.cut_to_buffer_key = get_key_no_doublebind("cut_to_buffer")
@@ -307,9 +297,7 @@ class Config:
         self.exit_key = get_key_no_doublebind("exit")
         self.last_output_key = get_key_no_doublebind("last_output")
         self.edit_config_key = get_key_no_doublebind("edit_config")
-        self.edit_current_block_key = get_key_no_doublebind(
-            "edit_current_block"
-        )
+        self.edit_current_block_key = get_key_no_doublebind("edit_current_block")
         self.external_editor_key = get_key_no_doublebind("external_editor")
         self.help_key = get_key_no_doublebind("help")
 
@@ -325,9 +313,7 @@ class Config:
             "general", "complete_magic_methods"
         )
         self.autocomplete_mode = (
-            AutocompleteModes.from_string(
-                config.get("general", "autocomplete_mode")
-            )
+            AutocompleteModes.from_string(config.get("general", "autocomplete_mode"))
             or default_completion
         )
         self.save_append_py = config.getboolean("general", "save_append_py")
@@ -372,9 +358,7 @@ class Config:
             if self.unicode_box and supports_box_chars()
             else ("|", "|", "-", "-", "+", "+", "+", "+")
         )
-        self.brackets_completion = config.getboolean(
-            "general", "brackets_completion"
-        )
+        self.brackets_completion = config.getboolean("general", "brackets_completion")
 
 
 def load_theme(

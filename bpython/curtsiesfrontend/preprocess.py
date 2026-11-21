@@ -67,9 +67,7 @@ def starts_new_statement(line: str) -> bool:
     # a comment is inert, and may well be sitting above an 'else:'
     if line.startswith("#"):
         return False
-    return (
-        line.split(maxsplit=1)[0].rstrip(":") not in BLOCK_CONTINUATION_CLAUSES
-    )
+    return line.split(maxsplit=1)[0].rstrip(":") not in BLOCK_CONTINUATION_CLAUSES
 
 
 def separate_blocks(s: str, compiler: CommandCompiler) -> str:

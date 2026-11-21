@@ -85,9 +85,7 @@ class History:
             target = self.saved_line
         if not self.is_at_end:
             if search:
-                self.index += self.find_partial_match_backward(
-                    target, include_current
-                )
+                self.index += self.find_partial_match_backward(target, include_current)
             elif start:
                 self.index += self.find_match_backward(target, include_current)
             else:
@@ -135,9 +133,7 @@ class History:
             target = self.saved_line
         if self.index > 1:
             if search:
-                self.index -= self.find_partial_match_forward(
-                    target, include_current
-                )
+                self.index -= self.find_partial_match_forward(target, include_current)
             elif start:
                 self.index -= self.find_match_forward(target, include_current)
             else:
@@ -221,9 +217,7 @@ class History:
             fd.write(line)
             fd.write("\n")
 
-    def append_reload_and_write(
-        self, s: str, filename: Path, encoding: str
-    ) -> None:
+    def append_reload_and_write(self, s: str, filename: Path, encoding: str) -> None:
         if not self.hist_size:
             return self.append(s)
 

@@ -202,8 +202,7 @@ def _fix_default_values(f: Callable[..., Any], argspec: ArgSpec) -> ArgSpec:
             argspec.defaults = [_Repr(str(value)) for value in argspec.defaults]
         if argspec.kwonly_defaults is not None:
             argspec.kwonly_defaults = {
-                key: _Repr(str(value))
-                for key, value in argspec.kwonly_defaults.items()
+                key: _Repr(str(value)) for key, value in argspec.kwonly_defaults.items()
             }
         return argspec
 
@@ -223,9 +222,7 @@ def _fix_default_values(f: Callable[..., Any], argspec: ArgSpec) -> ArgSpec:
     return argspec
 
 
-_getpydocspec_re = LazyReCompile(
-    r"([a-zA-Z_][a-zA-Z0-9_]*?)\((.*?)\)", re.DOTALL
-)
+_getpydocspec_re = LazyReCompile(r"([a-zA-Z_][a-zA-Z0-9_]*?)\((.*?)\)", re.DOTALL)
 
 
 def _getpydocspec(f: Callable[..., Any]) -> ArgSpec | None:
@@ -410,9 +407,7 @@ def getattr_safe(obj: Any, name: str) -> Any:
         result = getattr(obj, name)
     # classmethods are safe to access (see #966)
     if isinstance(result, (classmethod, staticmethod)):
-        result = result.__get__(
-            obj, obj if isinstance(obj, type) else type(obj)
-        )
+        result = result.__get__(obj, obj if isinstance(obj, type) else type(obj))
     return result
 
 

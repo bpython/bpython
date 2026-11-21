@@ -89,9 +89,7 @@ class TestHistoryFileAccess(unittest.TestCase):
         self.filename = Path(self.tempdir.name) / "history_temp_file"
         self.encoding = getpreferredencoding()
 
-        with open(
-            self.filename, "w", encoding=self.encoding, errors="ignore"
-        ) as f:
+        with open(self.filename, "w", encoding=self.encoding, errors="ignore") as f:
             f.write(b"#1\n#2\n".decode())
 
     def test_load(self):

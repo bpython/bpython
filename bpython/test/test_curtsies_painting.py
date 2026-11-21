@@ -106,13 +106,7 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
         screen = fsarray(
             [
                 cyan(">>> ")
-                + bold(
-                    green("1")
-                    + cyan(" ")
-                    + yellow("+")
-                    + cyan(" ")
-                    + green("1")
-                ),
+                + bold(green("1") + cyan(" ") + yellow("+") + cyan(" ") + green("1")),
             ],
             width=10,
         )
@@ -170,7 +164,7 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
 
     def test_formatted_docstring(self):
         actual = replpainter.formatted_docstring(
-            "Returns the results\n\n" "Also has side effects",
+            "Returns the results\n\nAlso has side effects",
             40,
             config=setup_config(),
         )
@@ -184,9 +178,7 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
         def foo():
             "åß∂ƒ"
 
-        actual = replpainter.formatted_docstring(
-            foo.__doc__, 40, config=setup_config()
-        )
+        actual = replpainter.formatted_docstring(foo.__doc__, 40, config=setup_config())
         expected = fsarray(["åß∂ƒ"])
         assertFSArraysEqualIgnoringFormatting(actual, expected)
 
@@ -197,9 +189,7 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
             [],
         ]:
             try:
-                replpainter.formatted_docstring(
-                    docstring, 40, config=setup_config()
-                )
+                replpainter.formatted_docstring(docstring, 40, config=setup_config())
             except Exception:
                 self.fail(f"bad docstring caused crash: {docstring!r}")
 
@@ -277,9 +267,7 @@ class HigherLevelCurtsiesPaintingTest(CurtsiesPaintingTest):
             def _request_refresh(inner_self):
                 self.refresh()
 
-        self.repl = TestRepl(
-            setup_config(), cast(CursorAwareWindow, None), banner=""
-        )
+        self.repl = TestRepl(setup_config(), cast(CursorAwareWindow, None), banner="")
         self.repl.height, self.repl.width = (5, 32)
 
     def send_key(self, key):
@@ -743,9 +731,7 @@ class TestCompletionHelpers(TestCase):
 
     def test_completion_target(self):
         target = completion_target(14)
-        self.assertEqual(
-            len([x for x in dir(target) if not x.startswith("_")]), 14
-        )
+        self.assertEqual(len([x for x in dir(target) if not x.startswith("_")]), 14)
 
 
 class TestCurtsiesInfoboxPaint(HigherLevelCurtsiesPaintingTest):
@@ -821,9 +807,7 @@ class TestCurtsiesInfoboxPaint(HigherLevelCurtsiesPaintingTest):
             ]
         )
         # behavior before issue #466
-        self.assert_paint_ignoring_formatting(
-            screen, try_preserve_history_height=0
-        )
+        self.assert_paint_ignoring_formatting(screen, try_preserve_history_height=0)
         self.assert_paint_ignoring_formatting(screen, min_infobox_height=100)
         # behavior after issue #466
         screen = self.process_box_characters(
@@ -865,9 +849,7 @@ class TestCurtsiesInfoboxPaint(HigherLevelCurtsiesPaintingTest):
             ]
         )
         # behavior before issue #466
-        self.assert_paint_ignoring_formatting(
-            screen, try_preserve_history_height=0
-        )
+        self.assert_paint_ignoring_formatting(screen, try_preserve_history_height=0)
         self.assert_paint_ignoring_formatting(screen, min_infobox_height=100)
         # behavior after issue #466
         screen = self.process_box_characters(

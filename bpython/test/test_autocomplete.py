@@ -50,15 +50,11 @@ class TestGetCompleter(unittest.TestCase):
 
     def test_one_completer_without_matches_returns_empty_list_and_none(self):
         a = completer([])
-        self.assertTupleEqual(
-            autocomplete.get_completer([a], 0, ""), ([], None)
-        )
+        self.assertTupleEqual(autocomplete.get_completer([a], 0, ""), ([], None))
 
     def test_one_completer_returns_matches_and_completer(self):
         a = completer(["a"])
-        self.assertTupleEqual(
-            autocomplete.get_completer([a], 0, ""), (["a"], a)
-        )
+        self.assertTupleEqual(autocomplete.get_completer([a], 0, ""), (["a"], a))
 
     def test_two_completers_with_matches_returns_first_matches(self):
         a = completer(["a"])
@@ -124,9 +120,7 @@ class TestFilenameCompletion(unittest.TestCase):
         self.assertEqual(self.completer.locate(4, "abcd"), None)
 
     def test_locate_succeeds_when_in_string(self):
-        self.assertEqual(
-            self.completer.locate(4, "a'bc'd"), LinePart(2, 4, "bc")
-        )
+        self.assertEqual(self.completer.locate(4, "a'bc'd"), LinePart(2, 4, "bc"))
 
     def test_issue_491(self):
         self.assertNotEqual(self.completer.matches(9, '"a[a.l-1]'), None)
@@ -144,25 +138,19 @@ class TestFilenameCompletion(unittest.TestCase):
     @mock.patch("os.path.isdir", new=lambda text: False)
     @mock.patch("os.path.sep", new="/")
     def test_match_returns_files_when_files_exist(self):
-        self.assertEqual(
-            sorted(self.completer.matches(2, '"x')), ["aaaaa", "abcde"]
-        )
+        self.assertEqual(sorted(self.completer.matches(2, '"x')), ["aaaaa", "abcde"])
 
     @mock.patch(glob_function, new=lambda text: ["abcde", "aaaaa"])
     @mock.patch("os.path.expanduser", new=lambda text: text)
     @mock.patch("os.path.isdir", new=lambda text: True)
     @mock.patch("os.path.sep", new="/")
     def test_match_returns_dirs_when_dirs_exist(self):
-        self.assertEqual(
-            sorted(self.completer.matches(2, '"x')), ["aaaaa/", "abcde/"]
-        )
+        self.assertEqual(sorted(self.completer.matches(2, '"x')), ["aaaaa/", "abcde/"])
 
     @mock.patch(
         glob_function, new=lambda text: ["/expand/ed/abcde", "/expand/ed/aaaaa"]
     )
-    @mock.patch(
-        "os.path.expanduser", new=lambda text: text.replace("~", "/expand/ed")
-    )
+    @mock.patch("os.path.expanduser", new=lambda text: text.replace("~", "/expand/ed"))
     @mock.patch("os.path.isdir", new=lambda text: False)
     @mock.patch("os.path.sep", new="/")
     def test_tilde_stays_pretty(self):
@@ -191,9 +179,7 @@ class TestDictKeyCompletion(unittest.TestCase):
     def test_set_of_keys_returned_when_matches_found(self):
         com = autocomplete.DictKeyCompletion()
         local = {"d": {"ab": 1, "cd": 2}}
-        self.assertSetEqual(
-            com.matches(2, "d[", locals_=local), {"'ab']", "'cd']"}
-        )
+        self.assertSetEqual(com.matches(2, "d[", locals_=local), {"'ab']", "'cd']"})
 
     def test_none_returned_when_eval_error(self):
         com = autocomplete.DictKeyCompletion()
@@ -350,9 +336,7 @@ Completion = namedtuple("Completion", ["name", "complete"])
 class TestMultilineJediCompletion(unittest.TestCase):
     def test_returns_none_with_single_line(self):
         com = autocomplete.MultilineJediCompletion()
-        self.assertEqual(
-            com.matches(2, "Va", current_block="Va", history=[]), None
-        )
+        self.assertEqual(com.matches(2, "Va", current_block="Va", history=[]), None)
 
     def test_returns_non_with_blank_second_line(self):
         com = autocomplete.MultilineJediCompletion()
@@ -363,16 +347,12 @@ class TestMultilineJediCompletion(unittest.TestCase):
             None,
         )
 
-    def matches_from_completions(
-        self, cursor, line, block, history, completions
-    ):
+    def matches_from_completions(self, cursor, line, block, history, completions):
         with mock.patch("bpython.autocomplete.jedi.Script") as Script:
             script = Script.return_value
             script.complete.return_value = completions
             com = autocomplete.MultilineJediCompletion()
-            return com.matches(
-                cursor, line, current_block=block, history=history
-            )
+            return com.matches(cursor, line, current_block=block, history=history)
 
     def test_completions_starting_with_different_letters(self):
         matches = self.matches_from_completions(
@@ -438,12 +418,8 @@ class TestParameterNameCompletion(unittest.TestCase):
         self.assertSetEqual(
             com.matches(1, "a", funcprops=funcspec), {"apple=", "apricot="}
         )
-        self.assertSetEqual(
-            com.matches(2, "ba", funcprops=funcspec), {"banana="}
-        )
-        self.assertSetEqual(
-            com.matches(3, "car", funcprops=funcspec), {"carrot="}
-        )
+        self.assertSetEqual(com.matches(2, "ba", funcprops=funcspec), {"banana="})
+        self.assertSetEqual(com.matches(3, "car", funcprops=funcspec), {"carrot="})
         self.assertSetEqual(
             com.matches(5, "func(", funcprops=funcspec),
             {"apple=", "apricot=", "banana=", "carrot="},

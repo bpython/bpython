@@ -75,10 +75,7 @@ class StatusBar(Interaction):
             self.schedule_refresh(time.time() + self.message_time)
 
     def _check_for_expired_message(self) -> None:
-        if (
-            self._message
-            and time.time() > self.message_start_time + self.message_time
-        ):
+        if self._message and time.time() > self.message_start_time + self.message_time:
             self._message = ""
 
     def process_event(self, e: str | events.Event) -> None:
@@ -97,10 +94,8 @@ class StatusBar(Interaction):
             self.escape()
         elif e in edit_keys:
             assert isinstance(e, str)
-            self.cursor_offset_in_line, self._current_line = (
-                edit_keys.simple_edits[e](
-                    self.cursor_offset_in_line, self._current_line
-                )
+            self.cursor_offset_in_line, self._current_line = edit_keys.simple_edits[e](
+                self.cursor_offset_in_line, self._current_line
             )
         elif e == "<Ctrl-c>":  # TODO can this be removed?
             raise KeyboardInterrupt()
@@ -158,9 +153,7 @@ class StatusBar(Interaction):
         return bool(self.current_line)
 
     # interaction interface - should be called from other greenlets
-    def notify(
-        self, msg: str, n: float = 3.0, wait_for_keypress: bool = False
-    ) -> None:
+    def notify(self, msg: str, n: float = 3.0, wait_for_keypress: bool = False) -> None:
         self.request_context = greenlet.getcurrent()
         self.message_time = n
         self.message(msg, schedule_refresh=wait_for_keypress)

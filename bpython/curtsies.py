@@ -30,9 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 class SupportsEventGeneration(Protocol):
-    def send(
-        self, timeout: float | None
-    ) -> str | curtsies.events.Event | None: ...
+    def send(self, timeout: float | None) -> str | curtsies.events.Event | None: ...
 
     def __iter__(self) -> "SupportsEventGeneration": ...
 
@@ -61,13 +59,11 @@ class FullCurtsiesRepl(BaseRepl):
         self._request_refresh_callback: Callable[[], None] = (
             self.input_generator.event_trigger(events.RefreshRequestEvent)
         )
-        self._schedule_refresh_callback = (
-            self.input_generator.scheduled_event_trigger(
-                events.ScheduledRefreshRequestEvent
-            )
+        self._schedule_refresh_callback = self.input_generator.scheduled_event_trigger(
+            events.ScheduledRefreshRequestEvent
         )
-        self._request_reload_callback = (
-            self.input_generator.threadsafe_event_trigger(events.ReloadEvent)
+        self._request_reload_callback = self.input_generator.threadsafe_event_trigger(
+            events.ReloadEvent
         )
         self._interrupting_refresh_callback = (
             self.input_generator.threadsafe_event_trigger(lambda: None)
@@ -121,9 +117,7 @@ class FullCurtsiesRepl(BaseRepl):
         self.window.__enter__()
         self.interrupting_refresh()
 
-    def process_event_and_paint(
-        self, e: str | curtsies.events.Event | None
-    ) -> None:
+    def process_event_and_paint(self, e: str | curtsies.events.Event | None) -> None:
         """If None is passed in, just paint the screen"""
         try:
             if e is not None:
@@ -227,9 +221,7 @@ def main(
     if banner is not None:
         print(banner)
     if welcome_message is None and not options.quiet and config.help_key:
-        welcome_message = (
-            f"Welcome to bpython! Press <{config.help_key}> for help."
-        )
+        welcome_message = f"Welcome to bpython! Press <{config.help_key}> for help."
 
     repl = FullCurtsiesRepl(config, locals_, welcome_message, interp)
     try:

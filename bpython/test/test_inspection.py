@@ -101,17 +101,13 @@ class TestInspection(unittest.TestCase):
     def test_get_source_file(self):
         path = os.path.join(os.path.dirname(__file__), "fodder")
 
-        encoding = inspection.get_encoding_file(
-            os.path.join(path, "encoding_ascii.py")
-        )
+        encoding = inspection.get_encoding_file(os.path.join(path, "encoding_ascii.py"))
         self.assertEqual(encoding, "ascii")
         encoding = inspection.get_encoding_file(
             os.path.join(path, "encoding_latin1.py")
         )
         self.assertEqual(encoding, "latin1")
-        encoding = inspection.get_encoding_file(
-            os.path.join(path, "encoding_utf8.py")
-        )
+        encoding = inspection.get_encoding_file(os.path.join(path, "encoding_utf8.py"))
         self.assertEqual(encoding, "utf-8")
 
     @unittest.skipIf(pypy, "pypy builtin signatures aren't complete")
@@ -345,12 +341,8 @@ class TestSafeGetAttribute(unittest.TestCase):
         with self.assertRaises(AttributeError):
             sga(OverriddenMRO(), "b")
 
-        self.assertEqual(
-            inspection.hasattr_safe(OverriddenGetattr(), "b"), False
-        )
-        self.assertEqual(
-            inspection.hasattr_safe(OverriddenGetattribute(), "b"), False
-        )
+        self.assertEqual(inspection.hasattr_safe(OverriddenGetattr(), "b"), False)
+        self.assertEqual(inspection.hasattr_safe(OverriddenGetattribute(), "b"), False)
         self.assertEqual(inspection.hasattr_safe(OverriddenMRO(), "b"), False)
 
 

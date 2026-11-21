@@ -148,9 +148,7 @@ class Interpreter(code.InteractiveInterpreter):
         with self.timer:
             return super().runsource(source, filename, symbol)
 
-    def showsyntaxerror(
-        self, filename: str | None = None, **kwargs: Any
-    ) -> None:
+    def showsyntaxerror(self, filename: str | None = None, **kwargs: Any) -> None:
         """Override the regular handler, the code's copied and pasted from
         code.py, as per showtraceback, but with the syntaxerror callback called
         and the text in a pretty colour."""
@@ -275,9 +273,7 @@ class MatchesIterator:
         )
 
     def is_cseq(self) -> bool:
-        return bool(
-            os.path.commonprefix(self.matches)[len(self.current_word) :]
-        )
+        return bool(os.path.commonprefix(self.matches)[len(self.current_word) :])
 
     def substitute_cseq(self) -> tuple[int, str]:
         """Returns a new line by substituting a common sequence in, and update
@@ -289,9 +285,7 @@ class MatchesIterator:
         if len(self.matches) == 1:
             self.clear()
         else:
-            self.update(
-                new_cursor_offset, new_line, self.matches, self.completer
-            )
+            self.update(new_cursor_offset, new_line, self.matches, self.completer)
             if len(self.matches) == 1:
                 self.clear()
         return new_cursor_offset, new_line
@@ -341,9 +335,7 @@ class Interaction(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def notify(
-        self, s: str, n: float = 10.0, wait_for_keypress: bool = False
-    ) -> None:
+    def notify(self, s: str, n: float = 10.0, wait_for_keypress: bool = False) -> None:
         pass
 
     @abc.abstractmethod
@@ -358,9 +350,7 @@ class NoInteraction(Interaction):
     def confirm(self, s: str) -> bool:
         return False
 
-    def notify(
-        self, s: str, n: float = 10.0, wait_for_keypress: bool = False
-    ) -> None:
+    def notify(self, s: str, n: float = 10.0, wait_for_keypress: bool = False) -> None:
         pass
 
     def file_prompt(self, s: str) -> str | None:
@@ -420,9 +410,7 @@ class Repl(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def reprint_line(
-        self, lineno: int, tokens: list[tuple[_TokenType, str]]
-    ) -> None:
+    def reprint_line(self, lineno: int, tokens: list[tuple[_TokenType, str]]) -> None:
         pass
 
     @abc.abstractmethod
@@ -491,9 +479,7 @@ class Repl(metaclass=abc.ABCMeta):
         self.funcprops: inspection.FuncProps | None = None
         self.arg_pos: str | int | None = None
         self.current_func: Callable[..., Any] | None = None
-        self.highlighted_paren: None | (
-            tuple[int, list[tuple[_TokenType, str]]]
-        ) = None
+        self.highlighted_paren: None | (tuple[int, list[tuple[_TokenType, str]]]) = None
         self._C: dict[str, int] = {}
         self.prev_block_finished: int = 0
         self.interact: Interaction = NoInteraction(self.config)
@@ -560,9 +546,7 @@ class Repl(metaclass=abc.ABCMeta):
         """If the line ends in a string get it, otherwise return ''"""
         tokens = self.tokenize(self.current_line)
         string_tokens = list(
-            takewhile(
-                token_is_any_of([Token.String, Token.Text]), reversed(tokens)
-            )
+            takewhile(token_is_any_of([Token.String, Token.Text]), reversed(tokens))
         )
         if not string_tokens:
             return ""
@@ -595,9 +579,7 @@ class Repl(metaclass=abc.ABCMeta):
         return obj
 
     @classmethod
-    def _funcname_and_argnum(
-        cls, line: str
-    ) -> tuple[str | None, str | int | None]:
+    def _funcname_and_argnum(cls, line: str) -> tuple[str | None, str | int | None]:
         """Parse out the current function name and arg from a line of code."""
         # each element in stack is a _FuncExpr instance
         # if keyword is not None, we've encountered a keyword and so we're done counting
@@ -817,9 +799,7 @@ class Repl(metaclass=abc.ABCMeta):
         else:
             return False
 
-    def format_docstring(
-        self, docstring: str, width: int, height: int
-    ) -> list[str]:
+    def format_docstring(self, docstring: str, width: int, height: int) -> list[str]:
         """Take a string and try to format it into a sane list of strings to be
         put into the suggestion box."""
 
@@ -843,9 +823,7 @@ class Repl(metaclass=abc.ABCMeta):
         """Return the indentation of the next line based on the current
         input buffer."""
         if self.buffer:
-            indentation = next_indentation(
-                self.buffer[-1], self.config.tab_length
-            )
+            indentation = next_indentation(self.buffer[-1], self.config.tab_length)
             if indentation and self.config.dedent_after > 0:
 
                 def line_is_empty(line: str) -> bool:
@@ -1014,8 +992,7 @@ class Repl(metaclass=abc.ABCMeta):
             return 1
         est = self.interp.timer.estimate()
         m = self.interact.file_prompt(
-            "Undo how many lines? (Undo will take up to ~%.1f seconds) [1]"
-            % (est,)
+            "Undo how many lines? (Undo will take up to ~%.1f seconds) [1]" % (est,)
         )
         if m is None:
             self.interact.notify("Undo canceled", 0.1)
@@ -1078,9 +1055,7 @@ class Repl(metaclass=abc.ABCMeta):
     def close(self) -> None:
         """See the flush() method docstring."""
 
-    def tokenize(
-        self, s: str, newline: bool = False
-    ) -> list[tuple[_TokenType, str]]:
+    def tokenize(self, s: str, newline: bool = False) -> list[tuple[_TokenType, str]]:
         """Tokenizes a line of code, returning pygments tokens
         with side effects/impurities:
         - reads self.cpos to see what parens should be highlighted
@@ -1098,8 +1073,7 @@ class Repl(metaclass=abc.ABCMeta):
         if self.cpos:
             cursor += 1
         stack: list[
-            tuple[_TokenType, str]
-            | tuple[int, int, list[tuple[_TokenType, str]], str]
+            tuple[_TokenType, str] | tuple[int, int, list[tuple[_TokenType, str]], str]
         ] = []
         all_tokens = list(Python3Lexer().get_tokens(source))
         # Unfortunately, Pygments adds a trailing newline and strings with
@@ -1132,9 +1106,7 @@ class Repl(metaclass=abc.ABCMeta):
                         # Push marker on the stack
                         stack.append((Parenthesis, value))
                     else:
-                        stack.append(
-                            (line, len(line_tokens) - 1, line_tokens, value)
-                        )
+                        stack.append((line, len(line_tokens) - 1, line_tokens, value))
                 elif value in parens.values():
                     saved_stack = list(stack)
                     try:
@@ -1218,9 +1190,7 @@ class Repl(metaclass=abc.ABCMeta):
                 "Config file does not exist - create new from default? (y/N)"
             ):
                 try:
-                    default_config = pkgutil.get_data(
-                        "bpython", "sample-config"
-                    )
+                    default_config = pkgutil.get_data("bpython", "sample-config")
                     # Py3  files need unicode
                     assert default_config is not None
                     config_text = default_config.decode("ascii")

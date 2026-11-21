@@ -98,9 +98,7 @@ try:
 
         def acquire(self) -> None:
             # create a lock file and lock it
-            self.fileobj = os.open(
-                self.filename, os.O_RDWR | os.O_CREAT | os.O_TRUNC
-            )
+            self.fileobj = os.open(self.filename, os.O_RDWR | os.O_CREAT | os.O_TRUNC)
             msvcrt.locking(self.fileobj, msvcrt.LK_NBLCK, 1)
 
             self.locked = True

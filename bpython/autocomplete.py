@@ -271,9 +271,7 @@ class BaseCompletionType:
     def format(self, word: str) -> str:
         return word
 
-    def substitute(
-        self, cursor_offset: int, line: str, match: str
-    ) -> tuple[int, str]:
+    def substitute(self, cursor_offset: int, line: str, match: str) -> tuple[int, str]:
         """Returns a cursor offset and line with match swapped in"""
         lpart = self.locate(cursor_offset, line)
         assert lpart
@@ -297,9 +295,7 @@ class CumulativeCompleter(BaseCompletionType):
         mode: AutocompleteModes = AutocompleteModes.SIMPLE,
     ) -> None:
         if not completers:
-            raise ValueError(
-                "CumulativeCompleter requires at least one completer"
-            )
+            raise ValueError("CumulativeCompleter requires at least one completer")
         self._completers: Sequence[BaseCompletionType] = completers
 
         super().__init__(True, mode)
@@ -356,9 +352,7 @@ def _safe_glob(pathname: str) -> Iterator[str]:
 
 
 class FilenameCompletion(BaseCompletionType):
-    def __init__(
-        self, mode: AutocompleteModes = AutocompleteModes.SIMPLE
-    ) -> None:
+    def __init__(self, mode: AutocompleteModes = AutocompleteModes.SIMPLE) -> None:
         super().__init__(False, mode)
 
     def matches(
@@ -411,8 +405,7 @@ class AttrCompletion(BaseCompletionType):
         i = r.word.rfind("[") + 1
         methodtext = r.word[i:]
         matches = {
-            "".join([r.word[:i], m])
-            for m in self.attr_matches(methodtext, locals_)
+            "".join([r.word[:i], m]) for m in self.attr_matches(methodtext, locals_)
         }
 
         return {
@@ -427,9 +420,7 @@ class AttrCompletion(BaseCompletionType):
     def format(self, word: str) -> str:
         return _after_last_dot(word)
 
-    def attr_matches(
-        self, text: str, namespace: dict[str, Any]
-    ) -> Iterator[str]:
+    def attr_matches(self, text: str, namespace: dict[str, Any]) -> Iterator[str]:
         """Taken from rlcompleter.py and bent to my will."""
 
         m = self.attr_matches_re.match(text)
@@ -500,9 +491,7 @@ class DictKeyCompletion(BaseCompletionType):
         except EvaluationError:
             return None
         if isinstance(obj, dict) and obj.keys():
-            matches = {
-                f"{k!r}]" for k in obj.keys() if repr(k).startswith(r.word)
-            }
+            matches = {f"{k!r}]" for k in obj.keys() if repr(k).startswith(r.word)}
             return matches if matches else None
         else:
             return None
@@ -563,18 +552,13 @@ class GlobalCompletion(BaseCompletionType):
             return None
 
         n = len(r.word)
-        matches = {
-            word for word in KEYWORDS if self.method_match(word, n, r.word)
-        }
+        matches = {word for word in KEYWORDS if self.method_match(word, n, r.word)}
         for nspace in (builtins.__dict__, locals_):
             for word, val in nspace.items():
                 # if identifier isn't ascii, don't complete (syntax error)
                 if word is None:
                     continue
-                if (
-                    self.method_match(word, n, r.word)
-                    and word != "__builtins__"
-                ):
+                if self.method_match(word, n, r.word) and word != "__builtins__":
                     matches.add(_callable_postfix(val, word))
         return matches if matches else None
 
@@ -604,9 +588,7 @@ class ParameterNameCompletion(BaseCompletionType):
             if isinstance(name, str) and name.startswith(r.word)
         }
         matches.update(
-            f"{name}="
-            for name in funcprops.argspec.kwonly
-            if name.startswith(r.word)
+            f"{name}=" for name in funcprops.argspec.kwonly if name.startswith(r.word)
         )
         return matches if matches else None
 
@@ -712,9 +694,7 @@ else:
             assert isinstance(self._orig_start, int)
 
             matches = [c.name for c in completions]
-            if any(
-                not m.lower().startswith(matches[0][0].lower()) for m in matches
-            ):
+            if any(not m.lower().startswith(matches[0][0].lower()) for m in matches):
                 # Too general - giving completions starting with multiple
                 # letters
                 return None
@@ -785,9 +765,7 @@ def get_completer(
             )
             continue
         if matches is not None:
-            return sorted(matches, key=_cmpl_sort), (
-                completer if matches else None
-            )
+            return sorted(matches, key=_cmpl_sort), (completer if matches else None)
 
     return [], None
 

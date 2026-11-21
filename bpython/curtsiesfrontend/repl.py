@@ -82,7 +82,9 @@ logger = logging.getLogger(__name__)
 
 INCONSISTENT_HISTORY_MSG = "#<---History inconsistent with output shown--->"
 CONTIGUITY_BROKEN_MSG = "#<---History contiguity broken by rewind--->"
-EXAMPLE_CONFIG_URL = "https://raw.githubusercontent.com/bpython/bpython/master/bpython/sample-config"
+EXAMPLE_CONFIG_URL = (
+    "https://raw.githubusercontent.com/bpython/bpython/master/bpython/sample-config"
+)
 EDIT_SESSION_HEADER = """### current bpython session - make changes and save to reevaluate session.
 ### lines beginning with ### will be ignored.
 ### To return to bpython without reevaluating make no changes to this file
@@ -163,11 +165,9 @@ class FakeStdin:
                 self.cursor_offset = 0
                 self.repl.run_code_and_maybe_finish()
         elif e in self.rl_char_sequences:
-            self.cursor_offset, self.current_line = (
-                self.rl_char_sequences.simple_edits[e](
-                    self.cursor_offset, self.current_line
-                )
-            )
+            self.cursor_offset, self.current_line = self.rl_char_sequences.simple_edits[
+                e
+            ](self.cursor_offset, self.current_line)
         elif e == "<Ctrl-d>":
             if not len(self.current_line):
                 self.repl.send_to_stdin("\n")
@@ -714,9 +714,7 @@ class BaseRepl(Repl):
                             self.process_event(ee)
                 else:
                     simple_events = just_simple_events(e.events)
-                    source = preprocess(
-                        "".join(simple_events), self.interp.compile
-                    )
+                    source = preprocess("".join(simple_events), self.interp.compile)
                     for ee in source:
                         if self.stdin.has_focus:
                             self.stdin.process_event(ee)
@@ -727,9 +725,7 @@ class BaseRepl(Repl):
             try:
                 self.startup()
             except OSError as err:
-                self.status_bar.message(
-                    f"Executing PYTHONSTARTUP failed: {err!s}"
-                )
+                self.status_bar.message(f"Executing PYTHONSTARTUP failed: {err!s}")
 
         elif isinstance(e, bpythonevents.UndoEvent):
             self.undo(n=e.n)
@@ -865,9 +861,9 @@ class BaseRepl(Repl):
         char_count = self._current_line.count(e)
         return (
             char_count % 2 == 0
-            and cursor_on_closing_char_pair(
-                self._cursor_offset, self._current_line, e
-            )[0]
+            and cursor_on_closing_char_pair(self._cursor_offset, self._current_line, e)[
+                0
+            ]
         )
 
     def insert_char_pair_start(self, e: str) -> None:
@@ -885,18 +881,14 @@ class BaseRepl(Repl):
             end_of_line = len(self._current_line) == self._cursor_offset
             can_lookup_next = len(self._current_line) > self._cursor_offset
             next_char = (
-                None
-                if not can_lookup_next
-                else self._current_line[self._cursor_offset]
+                None if not can_lookup_next else self._current_line[self._cursor_offset]
             )
             if (
                 start_of_line
                 or end_of_line
                 or (next_char is not None and next_char in "})] ")
             ):
-                self.add_normal_character(
-                    CHARACTER_PAIR_MAP[e], narrow_search=False
-                )
+                self.add_normal_character(CHARACTER_PAIR_MAP[e], narrow_search=False)
                 self._cursor_offset -= 1
 
     def insert_char_pair_end(self, e: str) -> None:
@@ -981,9 +973,7 @@ class BaseRepl(Repl):
         else:
             self.cut_buffer = cut
 
-    def on_enter(
-        self, new_code: bool = True, reset_rl_history: bool = True
-    ) -> None:
+    def on_enter(self, new_code: bool = True, reset_rl_history: bool = True) -> None:
         # so the cursor isn't touching a paren TODO: necessary?
         if new_code:
             self.redo_stack = []
@@ -1042,9 +1032,7 @@ class BaseRepl(Repl):
                 self.list_win_visible = bool(self.complete())
         elif self.matches_iter.matches:
             self.current_match = (
-                self.matches_iter.previous()
-                if back
-                else next(self.matches_iter)
+                self.matches_iter.previous() if back else next(self.matches_iter)
             )
             cursor_and_line = self.matches_iter.cur_line()
             self._cursor_offset, self._current_line = cursor_and_line
@@ -1053,9 +1041,7 @@ class BaseRepl(Repl):
         if self.config.brackets_completion:
             # appends closing char pair if completion is a callable
             if self.is_completion_callable(self._current_line):
-                self._current_line = self.append_closing_character(
-                    self._current_line
-                )
+                self._current_line = self.append_closing_character(self._current_line)
 
     def is_completion_callable(self, completion: str) -> bool:
         """Checks whether given completion is callable (e.x. function)"""
@@ -1152,9 +1138,7 @@ class BaseRepl(Repl):
                 self.process_simple_keypress(e)
         self.cursor_offset = len(self.current_line)
 
-    def send_session_to_external_editor(
-        self, filename: str | None = None
-    ) -> None:
+    def send_session_to_external_editor(self, filename: str | None = None) -> None:
         """
         Sends entire bpython session to external editor to be edited. Usually bound to F7.
         """
@@ -1163,9 +1147,7 @@ class BaseRepl(Repl):
 
         text = self.send_to_external_editor(for_editor)
         if text == for_editor:
-            self.status_bar.message(
-                "Session not reevaluated because it was not edited"
-            )
+            self.status_bar.message("Session not reevaluated because it was not edited")
             return
         lines = text.split("\n")
         if len(lines) and not lines[-1].strip():
@@ -1199,9 +1181,7 @@ class BaseRepl(Repl):
             del sys.modules[modname]
         self.reevaluate(new_code=False)
         self.cursor_offset, self.current_line = cursor, line
-        self.status_bar.message(
-            "Reloaded at {} by user.".format(time.strftime("%X"))
-        )
+        self.status_bar.message("Reloaded at {} by user.".format(time.strftime("%X")))
 
     def toggle_file_watch(self) -> None:
         if self.watcher:
@@ -1221,9 +1201,7 @@ class BaseRepl(Repl):
             )
 
     # Handler Helpers
-    def add_normal_character(
-        self, char: str, narrow_search: bool = True
-    ) -> None:
+    def add_normal_character(self, char: str, narrow_search: bool = True) -> None:
         if len(char) > 1 or is_nop(char):
             return
         if self.incr_search_mode != SearchMode.NO_SEARCH:
@@ -1243,9 +1221,7 @@ class BaseRepl(Repl):
                 self.cursor_offset += 1
             else:
                 self._cursor_offset += 1
-        if self.config.cli_trim_prompts and self.current_line.startswith(
-            self.ps1
-        ):
+        if self.config.cli_trim_prompts and self.current_line.startswith(self.ps1):
             self.current_line = self.current_line[4:]
             if narrow_search:
                 self.cursor_offset = max(0, self.cursor_offset - 4)
@@ -1313,9 +1289,7 @@ class BaseRepl(Repl):
             self.saved_indent = self.predicted_indent(line)
 
         if self.config.syntax:
-            display_line = bpythonparse(
-                pygformat(self.tokenize(line), self.formatter)
-            )
+            display_line = bpythonparse(pygformat(self.tokenize(line), self.formatter))
             # self.tokenize requires that the line not be in self.buffer yet
 
             logger.debug(
@@ -1378,9 +1352,7 @@ class BaseRepl(Repl):
         self.display_lines.extend(
             paint.display_linize(self.current_cursor_line, self.width)
         )
-        self.display_lines.extend(
-            paint.display_linize("KeyboardInterrupt", self.width)
-        )
+        self.display_lines.extend(paint.display_linize("KeyboardInterrupt", self.width))
         self.clear_current_block(remove_from_history=False)
 
     def unhighlight_paren(self) -> None:
@@ -1400,9 +1372,7 @@ class BaseRepl(Repl):
             new = bpythonparse(pygformat(saved_tokens, self.formatter))
             self.display_buffer[lineno] = self.display_buffer[
                 lineno
-            ].setslice_with_length(
-                0, len(new), new, len(self.display_buffer[lineno])
-            )
+            ].setslice_with_length(0, len(new), new, len(self.display_buffer[lineno]))
 
     def clear_current_block(self, remove_from_history: bool = True) -> None:
         self.display_buffer = []
@@ -1445,9 +1415,7 @@ class BaseRepl(Repl):
                 )
             )
             # These can be FmtStrs, but self.all_logical_lines only wants strings
-            for line in itertools.chain(
-                (self.current_stdouterr_line,), lines[1:-1]
-            ):
+            for line in itertools.chain((self.current_stdouterr_line,), lines[1:-1]):
                 if isinstance(line, FmtStr):
                     self.all_logical_lines.append((line.s, LineType.OUTPUT))
                 else:
@@ -1622,8 +1590,7 @@ class BaseRepl(Repl):
 
         width, min_height = self.width, self.height
         show_status_bar = (
-            bool(self.status_bar.should_show_message)
-            or self.status_bar.has_focus
+            bool(self.status_bar.should_show_message) or self.status_bar.has_focus
         ) and not self.request_paint_to_pad_bottom
         if show_status_bar:
             # because we're going to tack the status bar on at the end, shoot
@@ -1659,7 +1626,7 @@ class BaseRepl(Repl):
             # move screen back up a screen minus a line
             while current_line_start_row < 0:
                 logger.debug(
-                    "scroll_offset was %s, current_line_start_row " "was %s",
+                    "scroll_offset was %s, current_line_start_row was %s",
                     self.scroll_offset,
                     current_line_start_row,
                 )
@@ -1668,8 +1635,7 @@ class BaseRepl(Repl):
                     -1, self.scroll_offset
                 )
                 logger.debug(
-                    "scroll_offset changed to %s, "
-                    "current_line_start_row changed to %s",
+                    "scroll_offset changed to %s, current_line_start_row changed to %s",
                     self.scroll_offset,
                     current_line_start_row,
                 )
@@ -1730,9 +1696,7 @@ class BaseRepl(Repl):
         self.inconsistent_history = False
 
         if user_quit:  # quit() or exit() in interp
-            current_line_start_row = (
-                current_line_start_row - current_line.height
-            )
+            current_line_start_row = current_line_start_row - current_line.height
         logger.debug(
             "---current line row slice %r, %r",
             current_line_start_row,
@@ -1740,9 +1704,7 @@ class BaseRepl(Repl):
         )
         logger.debug("---current line col slice %r, %r", 0, current_line.width)
         arr[
-            current_line_start_row : (
-                current_line_start_row + current_line.height
-            ),
+            current_line_start_row : (current_line_start_row + current_line.height),
             0 : current_line.width,
         ] = current_line
 
@@ -1768,9 +1730,7 @@ class BaseRepl(Repl):
                 stdouterr_width = len(stdouterr)
             cursor_row, cursor_column = divmod(
                 stdouterr_width
-                + wcswidth(
-                    self.stdin.current_line, max(0, self.stdin.cursor_offset)
-                ),
+                + wcswidth(self.stdin.current_line, max(0, self.stdin.cursor_offset)),
                 width,
             )
             assert cursor_row >= 0 and cursor_column >= 0, (
@@ -1781,8 +1741,7 @@ class BaseRepl(Repl):
             )
         elif self.coderunner.running:  # TODO does this ever happen?
             cursor_row, cursor_column = divmod(
-                len(self.current_cursor_line_without_suggestion)
-                + self.cursor_offset,
+                len(self.current_cursor_line_without_suggestion) + self.cursor_offset,
                 width,
             )
             assert cursor_row >= 0 and cursor_column >= 0, (
@@ -1813,9 +1772,7 @@ class BaseRepl(Repl):
             logger.debug("infobox display code running")
             visible_space_above = history.height
             potential_space_below = min_height - current_line_end_row - 1
-            visible_space_below = (
-                potential_space_below - self.get_top_usable_line()
-            )
+            visible_space_below = potential_space_below - self.get_top_usable_line()
 
             if self.config.curtsies_list_above:
                 info_max_rows = max(visible_space_above, visible_space_below)
@@ -1855,14 +1812,14 @@ class BaseRepl(Repl):
                 or not self.config.curtsies_list_above
             ):
                 arr[
-                    current_line_end_row
-                    + 1 : (current_line_end_row + 1 + infobox.height),
+                    current_line_end_row + 1 : (
+                        current_line_end_row + 1 + infobox.height
+                    ),
                     0 : infobox.width,
                 ] = infobox
             else:
                 arr[
-                    current_line_start_row
-                    - infobox.height : current_line_start_row,
+                    current_line_start_row - infobox.height : current_line_start_row,
                     0 : infobox.width,
                 ] = infobox
                 logger.debug(
@@ -1873,9 +1830,7 @@ class BaseRepl(Repl):
 
         logger.debug("about to exit: %r", about_to_exit)
         if show_status_bar:
-            statusbar_row = (
-                min_height if arr.height == min_height else arr.height
-            )
+            statusbar_row = min_height if arr.height == min_height else arr.height
             if about_to_exit:
                 arr[statusbar_row, :] = FSArray(1, width)
             else:
@@ -1986,9 +1941,7 @@ class BaseRepl(Repl):
         "many WATs were had - it's the pos from the end of the line back"
         return len(self.current_line) - self.cursor_offset
 
-    def reprint_line(
-        self, lineno: int, tokens: list[tuple[_TokenType, str]]
-    ) -> None:
+    def reprint_line(self, lineno: int, tokens: list[tuple[_TokenType, str]]) -> None:
         logger.debug("calling reprint line with %r %r", lineno, tokens)
         if self.config.syntax:
             self.display_buffer[lineno] = bpythonparse(
@@ -2073,9 +2026,7 @@ class BaseRepl(Repl):
         sys.stdin = self.stdin
         self.reevaluating = False
 
-        num_lines_onscreen = len(self.lines_for_display) - max(
-            0, self.scroll_offset
-        )
+        num_lines_onscreen = len(self.lines_for_display) - max(0, self.scroll_offset)
         display_lines_offscreen = self.display_lines[
             : len(self.display_lines) - num_lines_onscreen
         ]
@@ -2225,9 +2176,7 @@ Press {config.edit_config_key} to edit this config file.
             pairs.append([functionality, key])
 
         max_func = max(len(func) for func, key in pairs)
-        return "\n".join(
-            f"{func.rjust(max_func)} : {key}" for func, key in pairs
-        )
+        return "\n".join(f"{func.rjust(max_func)} : {key}" for func, key in pairs)
 
     def get_session_formatted_for_file(self) -> str:
         def process() -> Iterator[str]:

@@ -116,9 +116,7 @@ class TestRealComplete(unittest.TestCase):
         )
 
     def test_from_attr_module(self):
-        self.assertSetEqual(
-            self.module_gatherer.complete(9, "from os.p"), {"os.path"}
-        )
+        self.assertSetEqual(self.module_gatherer.complete(9, "from os.p"), {"os.path"})
 
     def test_from_package(self):
         self.assertSetEqual(

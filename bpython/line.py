@@ -180,16 +180,12 @@ def current_from_import_from(cursor_offset: int, line: str) -> LinePart | None:
     return None
 
 
-_current_from_import_import_re_1 = LazyReCompile(
-    r"from\s+([\w0-9_.]*)\s+import"
-)
+_current_from_import_import_re_1 = LazyReCompile(r"from\s+([\w0-9_.]*)\s+import")
 _current_from_import_import_re_2 = LazyReCompile(r"([\w0-9_]+)")
 _current_from_import_import_re_3 = LazyReCompile(r", *([\w0-9_]*)")
 
 
-def current_from_import_import(
-    cursor_offset: int, line: str
-) -> LinePart | None:
+def current_from_import_import(cursor_offset: int, line: str) -> LinePart | None:
     """If in from import completion, the word after import being completed
 
     returns None if cursor not in or just after one of these words
@@ -224,9 +220,7 @@ def current_import(cursor_offset: int, line: str) -> LinePart | None:
     match1 = _current_import_re_2.search(line[baseline.end() :])
     if match1 is None:
         return None
-    for m in chain(
-        (match1,), _current_import_re_3.finditer(line[baseline.end() :])
-    ):
+    for m in chain((match1,), _current_import_re_3.finditer(line[baseline.end() :])):
         start = baseline.end() + m.start(1)
         end = baseline.end() + m.end(1)
         if start < cursor_offset <= end:
@@ -237,9 +231,7 @@ def current_import(cursor_offset: int, line: str) -> LinePart | None:
 _current_method_definition_name_re = LazyReCompile(r"def\s+([a-zA-Z_][\w]*)")
 
 
-def current_method_definition_name(
-    cursor_offset: int, line: str
-) -> LinePart | None:
+def current_method_definition_name(cursor_offset: int, line: str) -> LinePart | None:
     """The name of a method being defined"""
     for m in _current_method_definition_name_re.finditer(line):
         if m.start(1) <= cursor_offset <= m.end(1):
@@ -266,14 +258,10 @@ def current_dotted_attribute(cursor_offset: int, line: str) -> LinePart | None:
     return None
 
 
-_current_expression_attribute_re = LazyReCompile(
-    r"[.]\s*((?:[\w_][\w0-9_]*)|(?:))"
-)
+_current_expression_attribute_re = LazyReCompile(r"[.]\s*((?:[\w_][\w0-9_]*)|(?:))")
 
 
-def current_expression_attribute(
-    cursor_offset: int, line: str
-) -> LinePart | None:
+def current_expression_attribute(cursor_offset: int, line: str) -> LinePart | None:
     """If after a dot, the attribute being completed"""
     # TODO replace with more general current_expression_attribute
     for m in _current_expression_attribute_re.finditer(line):

@@ -205,9 +205,7 @@ def formatted_docstring(
         (
             [
                 color(x)
-                for x in (
-                    display_linize(line, columns) if line else [fmtstr("")]
-                )
+                for x in (display_linize(line, columns) if line else [fmtstr("")])
             ]
             for line in docstring.split("\n")
         ),
@@ -231,13 +229,9 @@ def paint_infobox(
         return FSArray(0, 0)
     width = columns - 4
     from_argspec = (
-        formatted_argspec(funcprops, arg_pos, width, config)
-        if funcprops
-        else []
+        formatted_argspec(funcprops, arg_pos, width, config) if funcprops else []
     )
-    from_doc = (
-        formatted_docstring(docstring, width, config) if docstring else []
-    )
+    from_doc = formatted_docstring(docstring, width, config) if docstring else []
     from_matches = (
         matches_lines(
             max(1, rows - len(from_argspec) - 2),
@@ -290,15 +284,11 @@ def paint_last_events(
     width = min(max(len(name) for name in names), columns - 2)
     output_lines = []
     output_lines.append(
-        config.left_top_corner
-        + config.top_border * width
-        + config.right_top_corner
+        config.left_top_corner + config.top_border * width + config.right_top_corner
     )
     for name in reversed(names[max(0, len(names) - (rows - 2)) :]):
         output_lines.append(
-            config.left_border
-            + name[:width].center(width)
-            + config.right_border
+            config.left_border + name[:width].center(width) + config.right_border
         )
     output_lines.append(
         config.left_bottom_corner

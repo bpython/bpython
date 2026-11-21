@@ -38,9 +38,7 @@ class KeyMap(Generic[T]):
         elif key in self.map:
             return self.map[key]
         else:
-            raise KeyError(
-                f"Configured keymap ({key}) does not exist in bpython.keys"
-            )
+            raise KeyError(f"Configured keymap ({key}) does not exist in bpython.keys")
 
     def __delitem__(self, key: str) -> None:
         del self.map[key]

@@ -66,9 +66,7 @@ def encode(cursor_offset: int, line: str, result: LinePart | None) -> str:
     if start < cursor_offset:
         encoded_line = encoded_line[:start] + "<" + encoded_line[start:]
     else:
-        encoded_line = (
-            encoded_line[: start + 1] + "<" + encoded_line[start + 1 :]
-        )
+        encoded_line = encoded_line[: start + 1] + "<" + encoded_line[start + 1 :]
     if end < cursor_offset:
         encoded_line = encoded_line[: end + 1] + ">" + encoded_line[end + 1 :]
     else:
@@ -110,15 +108,9 @@ class TestHelpers(LineTestCase):
         self.assertEqual(cursor("asd|fgh"), (3, "asdfgh"))
 
     def test_decode(self):
-        self.assertEqual(
-            decode("a<bd|c>d"), ((3, "abdcd"), LinePart(1, 4, "bdc"))
-        )
-        self.assertEqual(
-            decode("a|<bdc>d"), ((1, "abdcd"), LinePart(1, 4, "bdc"))
-        )
-        self.assertEqual(
-            decode("a<bdc>d|"), ((5, "abdcd"), LinePart(1, 4, "bdc"))
-        )
+        self.assertEqual(decode("a<bd|c>d"), ((3, "abdcd"), LinePart(1, 4, "bdc")))
+        self.assertEqual(decode("a|<bdc>d"), ((1, "abdcd"), LinePart(1, 4, "bdc")))
+        self.assertEqual(decode("a<bdc>d|"), ((5, "abdcd"), LinePart(1, 4, "bdc")))
 
     def test_encode(self):
         self.assertEqual(encode(3, "abdcd", LinePart(1, 4, "bdc")), "a<bd|c>d")

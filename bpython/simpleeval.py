@@ -98,9 +98,7 @@ def simple_eval(
         elif isinstance(node, ast.List):
             return list(map(_convert, node.elts))
         elif isinstance(node, ast.Dict):
-            return {
-                _convert(k): _convert(v) for k, v in zip(node.keys, node.values)
-            }
+            return {_convert(k): _convert(v) for k, v in zip(node.keys, node.values)}
         elif isinstance(node, ast.Set):
             return set(map(_convert, node.elts))
         elif (
@@ -149,17 +147,14 @@ def simple_eval(
                 return +operand
             else:
                 return -operand
-        elif isinstance(node, ast.BinOp) and isinstance(
-            node.op, (ast.Add, ast.Sub)
-        ):
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
             # this is a deviation from literal_eval: ast.literal_eval accepts
             # (+/-) int, float and complex literals as left operand, and complex
             # as right operation, we evaluate as much as possible
             left = _convert(node.left)
             right = _convert(node.right)
             if not (
-                isinstance(left, _numeric_types)
-                and isinstance(right, _numeric_types)
+                isinstance(left, _numeric_types) and isinstance(right, _numeric_types)
             ):
                 raise ValueError("binary + and - only allowed on builtin nums")
             if isinstance(node.op, ast.Add):
@@ -274,9 +269,7 @@ def evaluate_current_expression(
             largest_ast = attribute_access.value
 
     if largest_ast is None:
-        raise EvaluationError(
-            "Corresponding ASTs to right of cursor are invalid"
-        )
+        raise EvaluationError("Corresponding ASTs to right of cursor are invalid")
     try:
         return simple_eval(largest_ast, namespace)
     except ValueError:

@@ -122,7 +122,7 @@ class CodeRunner:
     def load_code(self, source: str) -> None:
         """Prep code to be run"""
         assert self.source is None, (
-            "you shouldn't load code when some is " "already running"
+            "you shouldn't load code when some is already running"
         )
         self.source = source
 
@@ -160,9 +160,7 @@ class CodeRunner:
 
         logger.debug("request received from code was %r", request)
         if not isinstance(request, RequestFromCodeRunner):
-            raise ValueError(
-                "Not a valid value from code greenlet: %r" % request
-            )
+            raise ValueError("Not a valid value from code greenlet: %r" % request)
         if isinstance(request, (Wait, Refresh)):
             self.code_is_waiting = True
             if isinstance(request, Refresh):
@@ -188,10 +186,7 @@ class CodeRunner:
             logger.debug("sigint while running user code!")
             raise KeyboardInterrupt()
         else:
-            logger.debug(
-                "sigint while fulfilling code request sigint handler "
-                "running!"
-            )
+            logger.debug("sigint while fulfilling code request sigint handler running!")
             self.sigint_happened_in_main_context = True
 
     def _blocking_run_code(self) -> Unfinished | Done | SystemExitRequest:
@@ -205,9 +200,7 @@ class CodeRunner:
     def _run_code_in_context(self) -> Unfinished | Done | SystemExitRequest:
         return self.context.run(self._blocking_run_code)
 
-    def request_from_main_context(
-        self, force_refresh: bool = False
-    ) -> str | None:
+    def request_from_main_context(self, force_refresh: bool = False) -> str | None:
         """Return the argument passed in to .run_code(for_code)
 
         Nothing means calls to run_code must be... ???

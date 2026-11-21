@@ -17,8 +17,7 @@ class _Helper:
 
     def __repr__(self) -> str:
         return (
-            "Type help() for interactive help, "
-            "or help(object) for help about object."
+            "Type help() for interactive help, or help(object) for help about object."
         )
 
     def __call__(self, request: object | None = None) -> None:
