@@ -39,7 +39,7 @@ def decode(s: str) -> tuple[tuple[int, str], LinePart | None]:
     for i, m in enumerate(matches):
         d[m.group(0)] = m.start() - i
         s = s[: m.start() - i] + s[m.end() - i :]
-    assert len(d) in [1, 3], "need all the parts just once! %r" % d
+    assert len(d) in [1, 3], f"need all the parts just once! {d!r}"
 
     if "<" in d:
         return (d["|"], s), LinePart(d["<"], d[">"], s[d["<"] : d[">"]])
@@ -91,15 +91,7 @@ class LineTestCase(unittest.TestCase):
         self.assertEqual(
             result,
             match,
-            "%s(%r) result\n%r (%r) doesn't match expected\n%r (%r)"
-            % (
-                self.func.__name__,
-                line_with_cursor(cursor_offset, line),
-                encode(cursor_offset, line, result),
-                result,
-                s,
-                match,
-            ),
+            f"{self.func.__name__}({line_with_cursor(cursor_offset, line)!r}) result\n{encode(cursor_offset, line, result)!r} ({result!r}) doesn't match expected\n{s!r} ({match!r})",
         )
 
 

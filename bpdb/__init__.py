@@ -24,12 +24,13 @@
 import os
 import sys
 import traceback
-
-import bpython
-from bpython.args import version_banner, copyright_banner
-from .debugger import BPdb
 from optparse import OptionParser
 from pdb import Restart
+
+import bpython
+from bpython.args import copyright_banner, version_banner
+
+from .debugger import BPdb
 
 __author__ = bpython.__author__
 __copyright__ = bpython.__copyright__

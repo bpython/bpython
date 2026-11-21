@@ -553,7 +553,7 @@ class Tooltip(urwid.Widget):
             # Hide the tooltip if there is no cursor.
             return bottom_c
 
-        cursor_x, cursor_y = cursor
+        _cursor_x, cursor_y = cursor
         if cursor_y * 2 < maxrow:
             # Cursor is in the top half. Tooltip goes below it:
             y = cursor_y + 1
@@ -691,15 +691,8 @@ class URWIDRepl(repl.Repl):
         # String is straight from bpython.cli
         self.statusbar = Statusbar(
             config,
-            " <%s> Rewind  <%s> Save  <%s> Pastebin "
-            " <%s> Pager  <%s> Show Source "
-            % (
-                config.undo_key,
-                config.save_key,
-                config.pastebin_key,
-                config.last_output_key,
-                config.show_source_key,
-            ),
+            f" <{config.undo_key}> Rewind  <{config.save_key}> Save  <{config.pastebin_key}> Pastebin "
+            f" <{config.last_output_key}> Pager  <{config.show_source_key}> Show Source ",
             self.main_loop,
         )
         self.frame.footer = self.statusbar.widget

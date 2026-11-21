@@ -28,7 +28,7 @@ In order to provide fancy completion, some code can be executed safely.
 import ast
 import builtins
 from collections.abc import Iterator, Mapping
-from typing import Any, SupportsIndex, TypeVar, cast, overload
+from typing import Any, SupportsIndex, TypeVar, overload
 
 from . import line as line_properties
 from .inspection import getattr_safe
@@ -116,14 +116,14 @@ def simple_eval(
             and node.func.id == "tuple"
             and node.args == node.keywords == []
         ):
-            return tuple()
+            return ()
         elif (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
             and node.func.id == "list"
             and node.args == node.keywords == []
         ):
-            return list()
+            return []
 
         # this is a deviation from literal_eval: we allow non-literals
         elif isinstance(node, ast.Name):
@@ -133,7 +133,7 @@ def simple_eval(
                 try:
                     return getattr(builtins, node.id)
                 except AttributeError:
-                    raise EvaluationError("can't lookup %s" % node.id)
+                    raise EvaluationError(f"can't lookup {node.id}")
 
         # unary + and - are allowed on any type
         elif isinstance(node, ast.UnaryOp) and isinstance(

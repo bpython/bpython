@@ -5,7 +5,7 @@ import string
 import sys
 from contextlib import contextmanager
 from typing import cast
-from unittest import mock, skipIf, TestCase
+from unittest import TestCase, mock, skipIf
 
 from curtsies.fmtfuncs import bold, cyan, green, on_magenta, red, yellow
 from curtsies.formatstringarray import (
@@ -140,7 +140,6 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
     def test_argspec(self):
         def foo(x, y, z=10):
             "docstring!"
-            pass
 
         argspec = inspection.getfuncprops("foo", foo)
         array = replpainter.formatted_argspec(argspec, 1, 30, setup_config())

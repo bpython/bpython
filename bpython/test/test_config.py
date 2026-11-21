@@ -20,8 +20,8 @@ class TestConfig(unittest.TestCase):
             return config.Config(Path(f.name))
 
     def test_load_theme(self):
-        color_scheme = dict()
-        config.load_theme(TEST_THEME_PATH, color_scheme, dict())
+        color_scheme = {}
+        config.load_theme(TEST_THEME_PATH, color_scheme, {})
         expected = {"keyword": "y"}
         self.assertEqual(color_scheme, expected)
 

@@ -23,16 +23,15 @@
 the methods of bpython.curtsiesrepl.repl.BaseRepl that must be overridden.
 """
 
-import time
 import logging
+import time
+
+from curtsies.configfile_keynames import keymap as key_dispatch
 
 from bpython.config import Config, default_config_path
 from bpython.curtsiesfrontend import events as bpythonevents
 from bpython.curtsiesfrontend.repl import BaseRepl
 from bpython.importcompletion import ModuleGatherer
-
-from curtsies.configfile_keynames import keymap as key_dispatch
-
 
 logger = logging.getLogger(__name__)
 

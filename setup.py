@@ -5,7 +5,7 @@ import platform
 import re
 import subprocess
 
-from setuptools import setup, Command
+from setuptools import Command, setup
 from setuptools.command.build import build
 
 try:
@@ -70,8 +70,8 @@ if using_sphinx:
             (
                 "builder=",
                 "b",
-                "The builder (or builders) to use. Can be a comma- "
-                'or space-separated list. Defaults to "html"',
+                ("The builder (or builders) to use. Can be a comma- "
+                'or space-separated list. Defaults to "html"'),
             ),
             ("warning-is-error", "W", "Turn warning into errors"),
             ("project=", None, "The documented project's name"),
@@ -139,7 +139,7 @@ if using_sphinx:
 
             if self.source_dir is None:
                 self.source_dir = self._guess_source_dir()
-                self.announce("Using source directory %s" % self.source_dir)
+                self.announce(f"Using source directory {self.source_dir}")
 
             self.ensure_dirname("source_dir")
 
@@ -199,7 +199,7 @@ if using_sphinx:
                         )
                         app.build(force_all=self.all_files)
                         if app.statuscode:
-                            raise ExecError("caused by %s builder." % app.builder.name)
+                            raise ExecError(f"caused by {app.builder.name} builder.")
                 except Exception as exc:
                     handle_exception(app, self, exc, sys.stderr)
                     if not self.pdb:

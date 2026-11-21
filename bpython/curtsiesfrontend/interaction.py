@@ -61,7 +61,7 @@ class StatusBar(Interaction):
         if msg in self.permanent_stack:
             self.permanent_stack.remove(msg)
         else:
-            raise ValueError("Message %r was not in permanent_stack" % msg)
+            raise ValueError(f"Message {msg!r} was not in permanent_stack")
 
     @property
     def has_focus(self) -> bool:

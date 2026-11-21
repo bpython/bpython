@@ -216,7 +216,7 @@ def _fix_default_values(f: Callable[..., Any], argspec: ArgSpec) -> ArgSpec:
 
         argspec.defaults = values
     if argspec.kwonly_defaults is not None:
-        for key in argspec.kwonly_defaults.keys():
+        for key in argspec.kwonly_defaults:
             argspec.kwonly_defaults[key] = _Repr(kwparsed[key])
 
     return argspec
@@ -292,10 +292,10 @@ def getfuncprops(func: str, f: Callable[..., Any]) -> FuncProps | None:
         argspec = _get_argspec_from_signature(f)
         try:
             argspec = _fix_default_values(f, argspec)
-        except KeyError as ex:
+        except KeyError:
             # Parsing of the source failed. If f has a __signature__, we trust it.
             if not hasattr(f, "__signature__"):
-                raise ex
+                raise
         fprops = FuncProps(func, argspec, is_bound_method)
     except (TypeError, KeyError, ValueError):
         argspec_pydoc = _getpydocspec(f)

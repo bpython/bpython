@@ -225,11 +225,9 @@ def main(
 
     repl = FullCurtsiesRepl(config, locals_, welcome_message, interp)
     try:
-        with repl.input_generator:
-            with repl.window as win:
-                with repl:
-                    repl.height, repl.width = win.t.height, win.t.width
-                    repl.mainloop(True, paste)
+        with repl.input_generator, repl.window as win, repl:
+            repl.height, repl.width = win.t.height, win.t.width
+            repl.mainloop(True, paste)
     except (SystemExitFromCodeRunner, SystemExit) as e:
         exit_value = e.args
     return extract_exit_value(exit_value)

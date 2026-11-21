@@ -66,15 +66,15 @@ class AbstractEdits:
         if len(r) == 2:
             if hasattr(func, "kills"):
                 raise ValueError(
-                    "function %r returns two values, but has a "
-                    "kills attribute" % (func,)
+                    f"function {func!r} returns two values, but has a "
+                    "kills attribute"
                 )
             self.simple_edits[key] = cast(SimpleEdit, func)
         elif len(r) == 3:
             if not hasattr(func, "kills"):
                 raise ValueError(
-                    "function %r returns three values, but has "
-                    "no kills attribute" % (func,)
+                    f"function {func!r} returns three values, but has "
+                    "no kills attribute"
                 )
             self.cut_buffer_edits[key] = cast(CutEdit, func)
         else:

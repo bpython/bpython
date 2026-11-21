@@ -69,7 +69,7 @@ class ModuleGatherer:
         # Set of (st_dev, st_ino) to compare against so that paths are not repeated
         self.paths: set[_LoadedInode] = set()
         # Patterns to skip
-        self.skiplist: Sequence[str] = skiplist if skiplist is not None else tuple()
+        self.skiplist: Sequence[str] = skiplist if skiplist is not None else ()
         self.fully_loaded = False
 
         if paths is None:

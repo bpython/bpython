@@ -41,8 +41,8 @@ from itertools import takewhile
 from pathlib import Path
 from types import ModuleType, TracebackType
 from typing import (
-    Any,
     TYPE_CHECKING,
+    Any,
     Literal,
     TypeVar,
     cast,
@@ -551,7 +551,7 @@ class Repl(metaclass=abc.ABCMeta):
         if not string_tokens:
             return ""
         opening: str | None = string_tokens.pop()[1]
-        string = list()
+        string = []
         for token, value in reversed(string_tokens):
             if token is Token.Text:
                 continue
@@ -563,7 +563,7 @@ class Repl(metaclass=abc.ABCMeta):
             elif value == opening:
                 opening = None
                 if not concatenate:
-                    string = list()
+                    string = []
             else:
                 string.append(value)
 
@@ -992,7 +992,7 @@ class Repl(metaclass=abc.ABCMeta):
             return 1
         est = self.interp.timer.estimate()
         m = self.interact.file_prompt(
-            "Undo how many lines? (Undo will take up to ~%.1f seconds) [1]" % (est,)
+            f"Undo how many lines? (Undo will take up to ~{est:.1f} seconds) [1]"
         )
         if m is None:
             self.interact.notify("Undo canceled", 0.1)
@@ -1020,12 +1020,11 @@ class Repl(metaclass=abc.ABCMeta):
         want it to be clear that this is by no means a true undo
         implementation, it is merely a convenience bonus."""
         if not self.history:
-            return None
+            return
 
         self.interp.timer.reset_timer()
 
-        if len(self.history) < n:
-            n = len(self.history)
+        n = min(n, len(self.history))
 
         entries = list(self.rl_history.entries)
 
@@ -1083,16 +1082,16 @@ class Repl(metaclass=abc.ABCMeta):
         all_tokens[-1] = (all_tokens[-1][0], all_tokens[-1][1].rstrip("\n"))
         line = pos = 0
         parens = dict(zip("{([", "})]"))
-        line_tokens: list[tuple[_TokenType, str]] = list()
-        saved_tokens: list[tuple[_TokenType, str]] = list()
+        line_tokens: list[tuple[_TokenType, str]] = []
+        saved_tokens: list[tuple[_TokenType, str]] = []
         search_for_paren = True
         for token, value in split_lines(all_tokens):
             pos += len(value)
             if token is Token.Text and value == "\n":
                 line += 1
                 # Remove trailing newline
-                line_tokens = list()
-                saved_tokens = list()
+                line_tokens = []
+                saved_tokens = []
                 continue
             line_tokens.append((token, value))
             saved_tokens.append((token, value))
@@ -1151,7 +1150,7 @@ class Repl(metaclass=abc.ABCMeta):
                     search_for_paren = False
         self.highlighted_paren = highlighted_paren
         if line != len(self.buffer):
-            return list()
+            return []
         return line_tokens
 
     def clear_current_line(self) -> None:
@@ -1223,11 +1222,10 @@ def next_indentation(line: str, tab_length: int) -> int:
     indentation: int = (len(line) - len(line.lstrip(" "))) // tab_length
     if line.rstrip().endswith(":"):
         indentation += 1
-    elif indentation >= 1:
-        if line.lstrip().startswith(
-            ("return", "pass", "...", "raise", "yield", "break", "continue")
-        ):
-            indentation -= 1
+    elif indentation >= 1 and line.lstrip().startswith(
+        ("return", "pass", "...", "raise", "yield", "break", "continue")
+    ):
+        indentation -= 1
     return indentation
 
 

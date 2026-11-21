@@ -1,5 +1,7 @@
+import functools
 import itertools
 import logging
+import operator
 from collections.abc import Callable, Sequence
 from typing import TypeVar
 
@@ -106,8 +108,8 @@ def matches_lines(
         for i in range(0, len(matches), words_wide)
     ]
 
-    logger.debug("match: %r" % current)
-    logger.debug("matches_lines: %r" % result)
+    logger.debug(f"match: {current!r}")
+    logger.debug(f"matches_lines: {result!r}")
     return result
 
 
@@ -125,7 +127,7 @@ def formatted_argspec(
     _kwargs = funcprops.argspec.varkwargs
     is_bound_method = funcprops.is_bound_method
     kwonly = funcprops.argspec.kwonly
-    kwonly_defaults = funcprops.argspec.kwonly_defaults or dict()
+    kwonly_defaults = funcprops.argspec.kwonly_defaults or {}
 
     arg_color = func_for_letter(config.color_scheme["name"])
     func_color = func_for_letter(config.color_scheme["name"].swapcase())
@@ -201,16 +203,13 @@ def formatted_docstring(
         # TODO: fail properly here and catch possible exceptions in callers.
         return []
     color = func_for_letter(config.color_scheme["comment"])
-    return sum(
-        (
+    return functools.reduce(operator.iadd, (
             [
                 color(x)
                 for x in (display_linize(line, columns) if line else [fmtstr("")])
             ]
             for line in docstring.split("\n")
-        ),
-        [],
-    )
+        ), [])
 
 
 def paint_infobox(

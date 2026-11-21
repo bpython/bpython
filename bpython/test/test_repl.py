@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from itertools import islice
 from pathlib import Path
-from unittest import mock, TestCase
+from unittest import TestCase, mock
 
 from bpython import autocomplete, config, repl
 from bpython.line import LinePart

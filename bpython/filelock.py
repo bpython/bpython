@@ -21,7 +21,7 @@
 # THE SOFTWARE.
 
 from types import TracebackType
-from typing import IO, Literal
+from typing import IO, Literal, Self
 
 
 class BaseLock:
@@ -36,7 +36,7 @@ class BaseLock:
     def release(self) -> None:
         pass
 
-    def __enter__(self) -> "BaseLock":
+    def __enter__(self) -> Self:
         self.acquire()
         return self
 
@@ -73,7 +73,7 @@ try:
                 self.locked = True
             except OSError as e:
                 if e.errno != errno.ENOLCK:
-                    raise e
+                    raise
 
         def release(self) -> None:
             self.locked = False

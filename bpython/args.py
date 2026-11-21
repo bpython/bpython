@@ -56,12 +56,7 @@ class RaisingArgumentParser(argparse.ArgumentParser):
 
 
 def version_banner(base: str = "bpython") -> str:
-    return "{} version {} on top of Python {} {}".format(
-        base,
-        __version__,
-        sys.version.split()[0],
-        sys.executable,
-    )
+    return f"{base} version {__version__} on top of Python {sys.version.split()[0]} {sys.executable}"
 
 
 def copyright_banner() -> str:
@@ -248,7 +243,7 @@ def parse(
 
     logger.info("environment:")
     for key, value in sorted(os.environ.items()):
-        if key.startswith("LC") or key.startswith("LANG") or key == "TERM":
+        if key.startswith(("LC", "LANG")) or key == "TERM":
             logger.info("%s: %s", key, value)
 
     return Config(options.config), options, options.args

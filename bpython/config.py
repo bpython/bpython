@@ -88,7 +88,7 @@ def default_editor() -> str:
 def fill_config_with_default_values(
     config: ConfigParser, default_values: Mapping[str, Mapping[str, Any]]
 ) -> None:
-    for section in default_values.keys():
+    for section in default_values:
         if not config.has_section(section):
             config.add_section(section)
 
@@ -218,9 +218,9 @@ class Config:
                 config.read(config_path)
         except UnicodeDecodeError as e:
             sys.stderr.write(
-                "Error: Unable to parse config file at '{}' due to an "
-                "encoding issue ({}). Please make sure to fix the encoding "
-                "of the file or remove it and then try again.\n".format(config_path, e)
+                f"Error: Unable to parse config file at '{config_path}' due to an "
+                f"encoding issue ({e}). Please make sure to fix the encoding "
+                "of the file or remove it and then try again.\n"
             )
             sys.exit(1)
 
@@ -324,7 +324,7 @@ class Config:
         )
         self.unicode_box = config.getboolean("general", "unicode_box")
 
-        self.color_scheme = dict()
+        self.color_scheme = {}
         color_scheme_name = config.get("general", "color_scheme")
         if color_scheme_name == "default":
             self.color_scheme.update(self.default_colors)

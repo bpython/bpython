@@ -1,9 +1,9 @@
 import unittest
-
 from collections import namedtuple
-from bpython.curtsies import combined_events
 
 import curtsies.events
+
+from bpython.curtsies import combined_events
 
 ScheduledEvent = namedtuple("ScheduledEvent", ["when", "event"])
 
@@ -23,7 +23,7 @@ class EventGenerator:
 
     def send(self, timeout=None):
         if timeout not in [None, 0]:
-            raise ValueError("timeout value %r not supported" % timeout)
+            raise ValueError(f"timeout value {timeout!r} not supported")
         if not self._events:
             return None
         if self._events[0].when <= self._current_tick:
@@ -36,7 +36,7 @@ class EventGenerator:
             self._current_tick = e.when
             return e.event
         else:
-            raise ValueError("timeout value %r not supported" % timeout)
+            raise ValueError(f"timeout value {timeout!r} not supported")
 
     def tick(self, dt=1):
         self._current_tick += dt

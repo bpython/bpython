@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from functools import partial
 from importlib import invalidate_caches
 from typing import cast
-from unittest import mock, TestCase
+from unittest import TestCase, mock
 
 from curtsies import events
 from curtsies.window import CursorAwareWindow
@@ -236,13 +236,13 @@ def create_repl(**kwargs):
 class TestFutureImports(TestCase):
     def test_repl(self):
         repl = create_repl()
-        with captured_output() as (out, err):
+        with captured_output() as (out, _err):
             repl.push("1 / 2")
         self.assertEqual(out.getvalue(), "0.5\n")
 
     def test_interactive(self):
         interp = code.InteractiveInterpreter(locals={})
-        with captured_output() as (out, err):
+        with captured_output() as (out, _err):
             with tempfile.NamedTemporaryFile(mode="w", suffix=".py") as f:
                 f.write("print(1/2)\n")
                 f.flush()
@@ -344,7 +344,7 @@ class TestCurtsiesReevaluateWithImport(TestCase):
 
     def head(self, path):
         self.push("import sys")
-        self.push('sys.path.append("%s")' % (path))
+        self.push(f'sys.path.append("{path}")')
 
     @staticmethod
     @contextmanager
@@ -359,8 +359,8 @@ class TestCurtsiesReevaluateWithImport(TestCase):
             with self.open(fullpath) as f:
                 f.write("a = 0\n")
             self.head(path)
-            self.push("import %s" % (modname))
-            self.push("a = %s.a" % (modname))
+            self.push(f"import {modname}")
+            self.push(f"a = {modname}.a")
             self.assertIn("a", self.repl.interp.locals)
             self.assertEqual(self.repl.interp.locals["a"], 0)
             with self.open(fullpath) as f:
@@ -375,14 +375,14 @@ class TestCurtsiesReevaluateWithImport(TestCase):
             with self.open(fullpath) as f:
                 f.write("a = 0\n")
             self.head(path)
-            self.push("import %s" % (modname))
+            self.push(f"import {modname}")
             self.assertIn(modname, self.repl.interp.locals)
             self.repl.undo()
             self.assertNotIn(modname, self.repl.interp.locals)
             self.repl.clear_modules_and_reevaluate()
             self.assertNotIn(modname, self.repl.interp.locals)
-            self.push("import %s" % (modname))
-            self.push("a = %s.a" % (modname))
+            self.push(f"import {modname}")
+            self.push(f"a = {modname}.a")
             self.assertIn("a", self.repl.interp.locals)
             self.assertEqual(self.repl.interp.locals["a"], 0)
             with self.open(fullpath) as f:

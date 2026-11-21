@@ -5,7 +5,6 @@ Python code, and return None, or a tuple of the start index, end index, and the
 word."""
 
 import re
-
 from dataclasses import dataclass
 from itertools import chain
 

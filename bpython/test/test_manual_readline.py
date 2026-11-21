@@ -1,3 +1,4 @@
+import itertools
 import unittest
 
 from bpython.curtsiesfrontend.manual_readline import (
@@ -199,7 +200,7 @@ class TestManualReadline(unittest.TestCase):
             raise ValueError("Need to use '|' to specify cursor")
 
         stages = [(s.index("|"), s.replace("|", "")) for s in strings]
-        for (initial_pos, initial), (final_pos, final) in zip(stages[:-1], stages[1:]):
+        for (initial_pos, initial), (final_pos, final) in itertools.pairwise(stages):
             self.assertEqual(func(initial_pos, initial), (final_pos, final))
 
     def try_stages_kill(self, strings, func):
@@ -207,7 +208,7 @@ class TestManualReadline(unittest.TestCase):
             raise ValueError("Need to use '|' to specify cursor")
 
         stages = [(s.index("|"), s.replace("|", "")) for s in strings]
-        for (initial_pos, initial), (final_pos, final) in zip(stages[:-1], stages[1:]):
+        for (initial_pos, initial), (final_pos, final) in itertools.pairwise(stages):
             self.assertEqual(func(initial_pos, initial)[:-1], (final_pos, final))
 
     def test_transpose_character_before_cursor(self):

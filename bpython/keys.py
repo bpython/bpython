@@ -47,7 +47,7 @@ class KeyMap(Generic[T]):
         self.map[key] = value
 
 
-cli_key_dispatch: KeyMap[tuple[str, ...]] = KeyMap(tuple())
+cli_key_dispatch: KeyMap[tuple[str, ...]] = KeyMap(())
 urwid_key_dispatch = KeyMap("")
 
 # fill dispatch with letters

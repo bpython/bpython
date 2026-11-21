@@ -33,9 +33,7 @@ class ScheduledRefreshRequestEvent(curtsies.events.ScheduledEvent):
         super().__init__(when)
 
     def __repr__(self) -> str:
-        return "<RefreshRequestEvent for {} seconds from now>".format(
-            self.when - time.time()
-        )
+        return f"<RefreshRequestEvent for {self.when - time.time()} seconds from now>"
 
 
 class RunStartupFileEvent(curtsies.events.Event):

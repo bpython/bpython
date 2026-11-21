@@ -187,9 +187,7 @@ def _few_enough_underscores(current: str, match: str) -> bool:
     if current is __, True regardless of match
     otherwise True if match does not start with any underscore
     """
-    if current.startswith("__"):
-        return True
-    elif current.startswith("_") and not match.startswith("__"):
+    if current.startswith("__") or current.startswith("_") and not match.startswith("__"):
         return True
     return not match.startswith("_")
 
@@ -491,7 +489,7 @@ class DictKeyCompletion(BaseCompletionType):
         except EvaluationError:
             return None
         if isinstance(obj, dict) and obj.keys():
-            matches = {f"{k!r}]" for k in obj.keys() if repr(k).startswith(r.word)}
+            matches = {f"{k!r}]" for k in obj if repr(k).startswith(r.word)}
             return matches if matches else None
         else:
             return None
@@ -668,10 +666,7 @@ else:
             ):
                 return None
 
-            assert cursor_offset <= len(line), "{!r} {!r}".format(
-                cursor_offset,
-                line,
-            )
+            assert cursor_offset <= len(line), f"{cursor_offset!r} {line!r}"
 
             combined_history = "\n".join(itertools.chain(history, (line,)))
             try:
@@ -791,7 +786,7 @@ def get_default_completer(
             ExpressionAttributeCompletion(mode=mode),
         )
         if mode != AutocompleteModes.NONE
-        else tuple()
+        else ()
     )
 
 

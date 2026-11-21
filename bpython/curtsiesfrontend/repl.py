@@ -1,7 +1,9 @@
 import contextlib
 import errno
+import functools
 import itertools
 import logging
+import operator
 import os
 import signal
 import subprocess
@@ -9,7 +11,7 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from enum import Enum
 from importlib.abc import Loader
 from importlib.machinery import ModuleSpec
@@ -19,6 +21,7 @@ from typing import (
     Any,
     Literal,
     Protocol,
+    Self,
     cast,
 )
 
@@ -193,7 +196,7 @@ class FakeStdin:
             e = " "
         if e.startswith("<") and e.endswith(">"):
             return
-        assert len(e) == 1, "added multiple characters: %r" % e
+        assert len(e) == 1, f"added multiple characters: {e!r}"
         logger.debug("adding normal char %r to current line", e)
 
         self.current_line = (
@@ -327,10 +330,9 @@ class ImportFinder:
     ) -> ModuleSpec | None:
         # Attempt to find the spec
         spec = self.finder.find_spec(fullname, path, target)
-        if spec is not None:
-            if spec.loader is not None:
-                # Patch the loader to enable reloading
-                spec.loader = ImportLoader(self.watcher, spec.loader)
+        if spec is not None and spec.loader is not None:
+            # Patch the loader to enable reloading
+            spec.loader = ImportLoader(self.watcher, spec.loader)
         return spec
 
 
@@ -594,7 +596,7 @@ class BaseRepl(Repl):
         else:
             self._schedule_refresh(when=when)
 
-    def __enter__(self) -> "BaseRepl":
+    def __enter__(self) -> Self:
         self.orig_stdout = sys.stdout
         self.orig_stderr = sys.stderr
         self.orig_stdin = sys.stdin
@@ -611,7 +613,7 @@ class BaseRepl(Repl):
 
         self.orig_meta_path = sys.meta_path
         if self.watcher:
-            meta_path: "list[MetaPathFinderProtocol]" = []
+            meta_path: list[MetaPathFinderProtocol] = []
             for finder in sys.meta_path:
                 meta_path.append(ImportFinder(self.watcher, finder))
             sys.meta_path = meta_path
@@ -747,7 +749,7 @@ class BaseRepl(Repl):
                 )
 
         else:
-            raise ValueError("Don't know how to handle event type: %r" % e)
+            raise ValueError(f"Don't know how to handle event type: {e!r}")
         return None
 
     def process_key_event(self, e: str) -> None:
@@ -844,7 +846,7 @@ class BaseRepl(Repl):
             self.incr_search_mode = SearchMode.NO_SEARCH
         elif e == "<SPACE>":
             self.add_normal_character(" ")
-        elif e in CHARACTER_PAIR_MAP.keys():
+        elif e in CHARACTER_PAIR_MAP:
             if e in ["'", '"']:
                 if self.is_closing_quote(e):
                     self.insert_char_pair_end(e)
@@ -1263,9 +1265,7 @@ class BaseRepl(Repl):
         indent = len(line) - len(line.lstrip(" "))
         if line.endswith(":"):
             indent = max(0, indent + self.config.tab_length)
-        elif line and line.count(" ") == len(line):
-            indent = max(0, indent - self.config.tab_length)
-        elif (
+        elif line and line.count(" ") == len(line) or (
             line
             and ":" not in line
             and line.strip().startswith(
@@ -1406,13 +1406,10 @@ class BaseRepl(Repl):
                 )
             )
             self.display_lines.extend(
-                sum(
-                    (
+                functools.reduce(operator.iadd, (
                         paint.display_linize(line, self.width, blank_line=True)
                         for line in lines[1:-1]
-                    ),
-                    [],
-                )
+                    ), [])
             )
             # These can be FmtStrs, but self.all_logical_lines only wants strings
             for line in itertools.chain((self.current_stdouterr_line,), lines[1:-1]):
@@ -1453,14 +1450,13 @@ class BaseRepl(Repl):
             elif (
                 self.rl_history.saved_line
                 and self.rl_history.saved_line in self.current_line
+            ) and (
+                self.config.curtsies_right_arrow_completion
+                and self.rl_history.index != 0
             ):
-                if (
-                    self.config.curtsies_right_arrow_completion
-                    and self.rl_history.index != 0
-                ):
-                    fs = fmtfuncs.on_magenta(self.rl_history.saved_line).join(
-                        fs.split(self.rl_history.saved_line)
-                    )
+                fs = fmtfuncs.on_magenta(self.rl_history.saved_line).join(
+                    fs.split(self.rl_history.saved_line)
+                )
             logger.debug("Display line %r -> %r", self.current_line, fs)
         else:
             fs = fmtstr(self.current_line)
@@ -1499,7 +1495,7 @@ class BaseRepl(Repl):
                 + self.current_line_formatted
             )
         elif self.incr_search_mode == SearchMode.INCREMENTAL_SEARCH:
-            return prompt(f"(i-search)`%s': ") + self.current_line_formatted
+            return prompt("(i-search)`%s': ") + self.current_line_formatted
         return (
             prompt(self.ps1) if self.done else more(self.ps2)
         ) + self.current_line_formatted
@@ -1934,7 +1930,7 @@ class BaseRepl(Repl):
         Supposed to parse and echo a formatted string with appropriate
         attributes. It's not supposed to update the screen if it's reevaluating
         the code (as it does with undo)."""
-        logger.debug("echo called with %r" % msg)
+        logger.debug(f"echo called with {msg!r}")
 
     @property
     def cpos(self) -> int:
@@ -2126,27 +2122,27 @@ class BaseRepl(Repl):
         return self.version_help_text() + "\n" + self.key_help_text()
 
     def version_help_text(self) -> str:
-        help_message = """
+        help_message = f"""
 Thanks for using bpython!
 
 See http://bpython-interpreter.org/ for more information and http://docs.bpython-interpreter.org/ for docs.
 Please report issues at https://github.com/bpython/bpython/issues
 
 Features:
-Try using undo ({config.undo_key})!
-Edit the current line ({config.edit_current_block_key}) or the entire session ({config.external_editor_key}) in an external editor. (currently {config.editor})
-Save sessions ({config.save_key}) or post them to pastebins ({config.pastebin_key})! Current pastebin helper: {config.pastebin_helper}
-Reload all modules and rerun session ({config.reimport_key}) to test out changes to a module.
-Toggle auto-reload mode ({config.toggle_file_watch_key}) to re-execute the current session when a module you've imported is modified.
+Try using undo ({self.config.undo_key})!
+Edit the current line ({self.config.edit_current_block_key}) or the entire session ({self.config.external_editor_key}) in an external editor. (currently {self.config.editor})
+Save sessions ({self.config.save_key}) or post them to pastebins ({self.config.pastebin_key})! Current pastebin helper: {self.config.pastebin_helper}
+Reload all modules and rerun session ({self.config.reimport_key}) to test out changes to a module.
+Toggle auto-reload mode ({self.config.toggle_file_watch_key}) to re-execute the current session when a module you've imported is modified.
 
 bpython -i your_script.py runs a file in interactive mode
 bpython -t your_script.py pastes the contents of a file into the session
 
-A config file at {config.config_path} customizes keys and behavior of bpython.
+A config file at {self.config.config_path} customizes keys and behavior of bpython.
 You can also set which pastebin helper and which external editor to use.
-See {example_config_url} for an example config file.
-Press {config.edit_config_key} to edit this config file.
-""".format(example_config_url=EXAMPLE_CONFIG_URL, config=self.config)
+See {EXAMPLE_CONFIG_URL} for an example config file.
+Press {self.config.edit_config_key} to edit this config file.
+"""
 
         return f"bpython-curtsies version {__version__} using curtsies version {curtsies_version}\n{help_message}"
 
@@ -2184,8 +2180,8 @@ Press {config.edit_config_key} to edit this config file.
                 if lineType == LineType.INPUT:
                     yield line
                 elif line.rstrip():
-                    yield "# OUT: %s" % line
-            yield "### %s" % self.current_line
+                    yield f"# OUT: {line}"
+            yield f"### {self.current_line}"
 
         return "\n".join(process())
 
