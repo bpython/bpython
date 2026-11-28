@@ -233,6 +233,16 @@ class FakeOutput:
         self._real_fileobj = real_fileobj
 
     def write(self, s: str) -> str | None:
+        encoding = getattr(self._real_fileobj, "encoding", None)
+        if encoding:
+            # The text is only encoded when the screen is redrawn, outside of
+            # the user's code, where an encoding error crashes bpython. Apply
+            # the encoding and error handler of the real stream here instead,
+            # like the standard REPL does: with "strict" (stdout) the user's
+            # code gets a UnicodeEncodeError, with "backslashreplace" (stderr)
+            # the characters are escaped.
+            errors = getattr(self._real_fileobj, "errors", None) or "strict"
+            s = s.encode(encoding, errors).decode(encoding, errors)
         self.on_write(s)
         return self.coderunner.request_from_main_context(force_refresh=True)
 

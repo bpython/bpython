@@ -11,6 +11,8 @@ New features:
 
 
 Fixes:
+* #747: Do not crash when printing text that the terminal encoding cannot
+  represent
 * #1057: Preserve the indentation of pasted code
 
 Changes to dependencies:
