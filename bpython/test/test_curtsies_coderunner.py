@@ -1,4 +1,5 @@
 import code
+import io
 import sys
 import unittest
 from unittest import mock
@@ -66,3 +67,27 @@ class TestFakeOutput(unittest.TestCase):
     def test_bytes(self):
         out = FakeOutput(mock.Mock(), self.assert_unicode, None)
         out.write("native string type")
+
+    def real_fileobj(self, errors):
+        return io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors=errors)
+
+    def test_encodable_text_is_written_unchanged(self):
+        written = []
+        out = FakeOutput(mock.Mock(), written.append, self.real_fileobj("strict"))
+        out.write("ok \u00e9 \u2713\n")
+        self.assertEqual(written, ["ok \u00e9 \u2713\n"])
+
+    def test_unencodable_text_raises_with_strict_errors(self):
+        written = []
+        out = FakeOutput(mock.Mock(), written.append, self.real_fileobj("strict"))
+        with self.assertRaises(UnicodeEncodeError):
+            out.write("\udcfc")
+        self.assertEqual(written, [])
+
+    def test_unencodable_text_is_escaped_with_backslashreplace(self):
+        written = []
+        out = FakeOutput(
+            mock.Mock(), written.append, self.real_fileobj("backslashreplace")
+        )
+        out.write("\udcfc\n")
+        self.assertEqual(written, ["\\udcfc\n"])
