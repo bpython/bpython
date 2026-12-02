@@ -146,6 +146,14 @@ Fedora users can install ``bpython`` directly from the command line using ``dnf`
 
     $ dnf install bpython
     
+openSUSE Tumbleweed
+-------------------
+openSUSE Tumbleweed users can install ``bpython`` directly from the command line using ``zypper``:
+
+.. code-block:: bash
+
+    $ zypper install python3-bpython
+
 GNU Guix
 ----------
 Guix users can install ``bpython`` on any GNU/Linux distribution directly from the command line:
