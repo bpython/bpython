@@ -67,6 +67,14 @@ Next install your development copy of bpython and its dependencies:
         $ sudo apt install python3-watchdog python3-urwid
         $ sudo apt install python3-sphinx python3-pytest
 
+    On openSUSE systems, the following packages can be used:
+
+    .. code-block:: bash
+
+        $ sudo zypper install python3-greenlet python3-pygments python3-requests
+        $ sudo zypper install python3-watchdog python3-urwid
+        $ sudo zypper install python3-Sphinx python3-pytest
+
     You also need to run `virtualenv` with `--system-site-packages` packages, if
     you want to use the packages provided by your distribution.
 
@@ -78,6 +86,12 @@ Next install your development copy of bpython and its dependencies:
     .. code-block:: bash
 
         $ sudo apt install gcc python3-dev
+
+    On openSUSE systems, the following packages can be used:
+
+    .. code-block:: bash
+
+        $ sudo zypper install gcc python3-devel
 
 As a first dev task, I recommend getting `bpython` to print your name every
 time you hit a specific key.
