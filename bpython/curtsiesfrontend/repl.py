@@ -1621,9 +1621,11 @@ class BaseRepl(Repl):
         # TODO test case of current line filling up the whole screen (there
         # aren't enough rows to show it)
 
-        current_line = paint.paint_current_line(
-            min_height, width, self.current_cursor_line
+        # The command that exited is already in history. Paint only pending output.
+        display_line = (
+            fmtstr(self.current_output_line) if user_quit else self.current_cursor_line
         )
+        current_line = paint.paint_current_line(min_height, width, display_line)
         # needs to happen before we calculate contents of history because
         # calculating self.current_cursor_line has the side effect of
         # unhighlighting parens in buffer
@@ -1701,8 +1703,6 @@ class BaseRepl(Repl):
 
         self.inconsistent_history = False
 
-        if user_quit:  # quit() or exit() in interp
-            current_line_start_row = current_line_start_row - current_line.height
         logger.debug(
             "---current line row slice %r, %r",
             current_line_start_row,
@@ -1714,15 +1714,18 @@ class BaseRepl(Repl):
             0 : current_line.width,
         ] = current_line
 
-        if current_line.height > min_height:
+        if current_line.height > min_height and not user_quit:
             return arr, (0, 0)  # short circuit, no room for infobox
 
-        lines = paint.display_linize(self.current_cursor_line + "X", width)
+        lines = paint.display_linize(display_line + "X", width)
         # extra character for space for the cursor
         current_line_end_row = current_line_start_row + len(lines) - 1
         current_line_height = current_line_end_row - current_line_start_row
 
-        if self.stdin.has_focus:
+        if user_quit:
+            cursor_row = current_line_height
+            cursor_column = max(0, wcswidth(lines[-1].s) - 1)
+        elif self.stdin.has_focus:
             logger.debug(
                 "stdouterr when self.stdin has focus: %r %r",
                 type(self.current_stdouterr_line),
@@ -1774,7 +1777,7 @@ class BaseRepl(Repl):
             )
         cursor_row += current_line_start_row
 
-        if self.list_win_visible and not self.coderunner.running:
+        if self.list_win_visible and not self.coderunner.running and not user_quit:
             logger.debug("infobox display code running")
             visible_space_above = history.height
             potential_space_below = min_height - current_line_end_row - 1
