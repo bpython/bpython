@@ -112,6 +112,13 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
         )
         self.assert_paint(screen, (0, 9))
 
+    def test_combining_marks_are_retained_when_painting_history(self):
+        text = "e\u0301" * 8
+        self.repl.display_lines.append(text)
+
+        array, _ = self.repl.paint()
+        self.assertEqual(array[0].s, text + "  ")
+
     def test_run_line(self):
         orig_stdout = sys.stdout
         try:
@@ -734,6 +741,19 @@ class TestCompletionHelpers(TestCase):
 
 
 class TestCurtsiesInfoboxPaint(HigherLevelCurtsiesPaintingTest):
+    def test_completion_above_combining_and_tabbed_rows(self):
+        self.repl.width, self.repl.height = (28, 7)
+        self.repl.config.curtsies_list_above = True
+        self.repl.config.cli_suggestion_width = 0.8
+        history = "e\u0301" * 8 + "P" * 14 + "u\u0301v\u0301WXYZ"
+        self.repl.display_lines.extend([cyan(history), cyan("ONE\tTWO")] * 3)
+        self.repl.current_line = "str"
+        self.repl.cursor_offset = 3
+        self.repl.process_event(".")
+
+        array, _ = self.repl.paint()
+        self.assertTrue(any("capitalize" in row.s for row in array))
+
     def test_simple(self):
         self.repl.width, self.repl.height = (20, 30)
         self.locals["abc"] = completion_target(3, 50)
