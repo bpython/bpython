@@ -17,6 +17,7 @@ from curtsies.window import CursorAwareWindow
 
 from bpython import config, inspection
 from bpython.curtsiesfrontend import replpainter
+from bpython.curtsiesfrontend.coderunner import SystemExitFromCodeRunner
 from bpython.curtsiesfrontend.events import RefreshRequestEvent
 from bpython.curtsiesfrontend.repl import (
     CONTIGUITY_BROKEN_MSG,
@@ -122,6 +123,59 @@ class TestCurtsiesPaintingSimple(CurtsiesPaintingTest):
             self.assert_paint_ignoring_formatting(screen, (1, 1))
         finally:
             sys.stdout = orig_stdout
+
+    def test_run_line_ending_in_system_exit(self):
+        self.repl.height, self.repl.width = (8, 40)
+
+        def exit_with_error():
+            self.repl.send_to_stdouterr("usage: tool foo\nerror: missing foo\nfinished")
+            raise SystemExit(2)
+
+        self.locals["exit_with_error"] = exit_with_error
+        self.repl.current_line = "exit_with_error()"
+        with self.assertRaises(SystemExitFromCodeRunner):
+            self.repl.on_enter(new_code=False)
+
+        screen = fsarray(
+            [">>> exit_with_error()", "usage: tool foo", "error: missing foo", "finished"],
+            width=40,
+        )
+        self.assert_paint_ignoring_formatting(
+            screen, (3, 8), about_to_exit=True, user_quit=True
+        )
+
+    def test_run_line_ending_with_zero_width_output(self):
+        self.repl.height, self.repl.width = (5, 24)
+
+        def exit_with_output():
+            self.repl.send_to_stdouterr("\u0301")
+            raise SystemExit(3)
+
+        self.locals["exit_with_output"] = exit_with_output
+        self.repl.current_line = "exit_with_output()"
+        with self.assertRaises(SystemExitFromCodeRunner):
+            self.repl.on_enter(new_code=False)
+
+        screen = fsarray([">>> exit_with_output()", "\u0301"], width=24)
+        self.assert_paint_ignoring_formatting(
+            screen, (1, 0), about_to_exit=True, user_quit=True
+        )
+
+    def test_run_line_ending_with_output_taller_than_terminal(self):
+        self.repl.height, self.repl.width = (3, 20)
+
+        def exit_long():
+            self.repl.send_to_stdouterr("0123456789" * 8 + "end")
+            raise SystemExit(8)
+
+        self.locals["exit_long"] = exit_long
+        self.repl.current_line = "exit_long()"
+        with self.assertRaises(SystemExitFromCodeRunner):
+            self.repl.on_enter(new_code=False)
+
+        screen, cursor = self.repl.paint(about_to_exit=True, user_quit=True)
+        self.assertEqual(cursor, (5, 3))
+        self.assertEqual(screen[5].s.rstrip(), "end")
 
     def test_completion(self):
         self.repl.height, self.repl.width = (5, 32)
