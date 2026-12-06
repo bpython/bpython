@@ -13,6 +13,8 @@ New features:
 Fixes:
 * #747: Do not crash when printing text that the terminal encoding cannot
   represent
+* #900, #985: Do not crash when output without a trailing newline contains
+  control characters
 * #1057: Preserve the indentation of pasted code
 
 Changes to dependencies:

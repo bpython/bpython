@@ -1731,14 +1731,20 @@ class BaseRepl(Repl):
             # mypy can't do ternary type guards yet
             stdouterr = self.current_stdouterr_line
             if isinstance(stdouterr, FmtStr):
-                stdouterr_width = stdouterr.width
+                stdouterr_s = stdouterr.s
+                stdouterr_width = wcswidth(stdouterr_s)
             else:
+                stdouterr_s = stdouterr
                 stdouterr_width = len(stdouterr)
-            cursor_row, cursor_column = divmod(
-                stdouterr_width
-                + wcswidth(self.stdin.current_line, max(0, self.stdin.cursor_offset)),
-                width,
-            )
+            stdin_offset = max(0, self.stdin.cursor_offset)
+            if wcswidth(stdouterr_s + self.stdin.current_line) >= 0:
+                cursor_position = stdouterr_width + wcswidth(
+                    self.stdin.current_line, stdin_offset
+                )
+            else:
+                # control characters, see the common case below
+                cursor_position = len(stdouterr_s) + stdin_offset
+            cursor_row, cursor_column = divmod(cursor_position, width)
             assert cursor_row >= 0 and cursor_column >= 0, (
                 cursor_row,
                 cursor_column,
@@ -1758,11 +1764,24 @@ class BaseRepl(Repl):
                 self.cursor_offset,
             )
         else:  # Common case for determining cursor position
+            line = self.current_cursor_line_without_suggestion.s
+            line_width = wcswidth(line)
+            if line_width >= 0:
+                cursor_position = (
+                    line_width
+                    - wcswidth(self.current_line)
+                    + wcswidth(self.current_line, max(0, self.cursor_offset))
+                )
+            else:
+                # wcswidth returns -1 for control characters such as "\r" or
+                # "\x1b", which output without a trailing newline leaves on
+                # the current line. display_linize then splits the line by
+                # its length, so count characters here as well.
+                cursor_position = (
+                    len(line) - len(self.current_line) + max(0, self.cursor_offset)
+                )
             cursor_row, cursor_column = divmod(
-                wcswidth(self.current_cursor_line_without_suggestion.s)
-                - wcswidth(self.current_line)
-                + wcswidth(self.current_line, max(0, self.cursor_offset))
-                + self.number_of_padding_chars_on_current_cursor_line(),
+                cursor_position + self.number_of_padding_chars_on_current_cursor_line(),
                 width,
             )
             assert cursor_row >= 0 and cursor_column >= 0, (
