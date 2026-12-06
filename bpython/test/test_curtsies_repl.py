@@ -10,7 +10,7 @@ from importlib import invalidate_caches
 from typing import cast
 from unittest import TestCase, mock
 
-from curtsies import events
+from curtsies import events, fmtstr
 from curtsies.window import CursorAwareWindow
 
 from bpython import args, autocomplete, config
@@ -280,6 +280,41 @@ class TestStdOutErr(TestCase):
         self.assertEqual(self.repl.display_lines[-2], "foo")
         self.assertEqual(self.repl.display_lines[-1], "bar")
         self.assertEqual(self.repl.current_stdouterr_line, "")
+
+    def test_control_characters_without_trailing_newline(self):
+        # e.g. print("", end="\r") (#900) or sys.stdout.write("\x1b[1;1H")
+        # (#985) used to fail an assertion in paint()
+        for output, cursor_pos in (
+            ("\r", (0, 5)),
+            ("\n\r", (1, 5)),
+            ("a\tb", (0, 7)),
+            ("\x1b[1;1H", (0, 4)),
+            ("\x1b[91m", (0, 4)),
+        ):
+            with self.subTest(output=output):
+                repl = create_repl()
+                repl.send_to_stdouterr(output)
+                self.assertEqual(repl.paint()[1], cursor_pos)
+
+    def test_control_characters_then_wide_characters(self):
+        self.repl.send_to_stdouterr("\r")
+        self.repl.current_line = "中" * 10
+        self.repl.cursor_offset = 3
+        self.assertEqual(self.repl.paint()[1], (0, 8))
+
+    def test_control_characters_before_input(self):
+        # e.g. 1/0 followed by input("\r> "): after a traceback the current
+        # output line is a FmtStr
+        self.repl.send_to_stdouterr(fmtstr("ZeroDivisionError\n", fg="red"))
+        self.repl.send_to_stdouterr("\r> ")
+        self.repl.stdin.has_focus = True
+        self.assertEqual(self.repl.paint()[1], (1, 3))
+
+    def test_control_characters_typed_into_input(self):
+        self.repl.stdin.has_focus = True
+        for key in "a\xadb":  # wcswidth returns -1 for a soft hyphen
+            self.repl.stdin.process_event(key)
+        self.assertEqual(self.repl.paint()[1], (0, 3))
 
 
 class TestPredictedIndent(TestCase):
