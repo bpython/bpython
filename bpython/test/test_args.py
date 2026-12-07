@@ -14,7 +14,7 @@ from bpython import args
 from bpython.config import getpreferredencoding
 
 
-def run_with_tty(command):
+def run_with_tty(command, expected_returncode=0):
     # based on https://stackoverflow.com/questions/52954248/capture-output-as-a-tty-in-python
     master_stdout, slave_stdout = pty.openpty()
     master_stderr, slave_stderr = pty.openpty()
@@ -54,8 +54,10 @@ def run_with_tty(command):
             p.kill()
         p.wait()
 
-    if p.returncode:
-        raise RuntimeError(f"Subprocess exited with {p.returncode}")
+    if p.returncode != expected_returncode:
+        raise RuntimeError(
+            f"Subprocess exited with {p.returncode}, expected {expected_returncode}"
+        )
 
     return (
         result[master_stdout].decode(getpreferredencoding()),
@@ -91,6 +93,36 @@ class TestExecArgs(unittest.TestCase):
                 [sys.executable, "-m", "bpython.curtsies", f.name],
             )
             self.assertEqual(len(stderr), 0)
+
+    def test_exec_source_encoding(self):
+        for source in (
+            b"#!/usr/bin/env python\n# coding: latin-1\nprint(ord('\xe9'))\n",
+            b"\xef\xbb\xbfprint(ord('\xc3\xa9'))\n",
+        ):
+            with self.subTest(source=source), tempfile.NamedTemporaryFile() as f:
+                f.write(source)
+                f.flush()
+                stdout, stderr = run_with_tty(
+                    [sys.executable, "-m", "bpython.curtsies", f.name]
+                )
+                self.assertEqual(stderr, "")
+                self.assertEqual(stdout.strip(), "233")
+
+    def test_exec_invalid_source_encoding(self):
+        for source in (
+            b"# coding: unknown-encoding\nprint('unreachable')\n",
+            b"# coding: ascii\nprint('\xe9')\n",
+        ):
+            with self.subTest(source=source), tempfile.NamedTemporaryFile() as f:
+                f.write(source)
+                f.flush()
+                stdout, stderr = run_with_tty(
+                    [sys.executable, "-m", "bpython.curtsies", f.name],
+                    expected_returncode=1,
+                )
+                self.assertEqual(stdout, "")
+                self.assertIn(f.name, stderr)
+                self.assertNotIn("Traceback", stderr)
 
     def test_exec_nonascii_file_linenums(self):
         with tempfile.NamedTemporaryFile(mode="w") as f:

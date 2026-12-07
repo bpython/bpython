@@ -31,6 +31,7 @@ import importlib.util
 import logging
 import os
 import sys
+import tokenize
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -251,8 +252,11 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
     args should be a [faked] sys.argv.
     """
     try:
-        with open(args[0]) as sourcefile:
+        with tokenize.open(args[0]) as sourcefile:
             source = sourcefile.read()
+    except (LookupError, SyntaxError, UnicodeError) as e:
+        print(f"bpython: can't decode file '{args[0]}': {e}", file=sys.stderr)
+        raise SystemExit(1)
     except OSError as e:
         # print an error and exit (if -i is specified the calling code will continue)
         print(f"bpython: can't open file '{args[0]}: {e}", file=sys.stderr)
