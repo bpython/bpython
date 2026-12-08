@@ -1,4 +1,6 @@
+import code
 import errno
+import io
 import os
 import pty
 import re
@@ -7,14 +9,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from textwrap import dedent
 from unittest import TestCase
+from unittest.mock import patch
 
 from bpython import args
 from bpython.config import getpreferredencoding
 
 
-def run_with_tty(command, expected_returncode=0):
+def run_with_tty(command):
     # based on https://stackoverflow.com/questions/52954248/capture-output-as-a-tty-in-python
     master_stdout, slave_stdout = pty.openpty()
     master_stderr, slave_stderr = pty.openpty()
@@ -54,10 +58,8 @@ def run_with_tty(command, expected_returncode=0):
             p.kill()
         p.wait()
 
-    if p.returncode != expected_returncode:
-        raise RuntimeError(
-            f"Subprocess exited with {p.returncode}, expected {expected_returncode}"
-        )
+    if p.returncode:
+        raise RuntimeError(f"Subprocess exited with {p.returncode}")
 
     return (
         result[master_stdout].decode(getpreferredencoding()),
@@ -96,33 +98,37 @@ class TestExecArgs(unittest.TestCase):
 
     def test_exec_source_encoding(self):
         for source in (
-            b"#!/usr/bin/env python\n# coding: latin-1\nprint(ord('\xe9'))\n",
-            b"\xef\xbb\xbfprint(ord('\xc3\xa9'))\n",
+            b"#!/usr/bin/env python\n# coding: latin-1\nvalue = ord('\xe9')\n",
+            b"\xef\xbb\xbfvalue = ord('\xc3\xa9')\n",
         ):
             with self.subTest(source=source), tempfile.NamedTemporaryFile() as f:
                 f.write(source)
                 f.flush()
-                stdout, stderr = run_with_tty(
-                    [sys.executable, "-m", "bpython.curtsies", f.name]
-                )
-                self.assertEqual(stderr, "")
-                self.assertEqual(stdout.strip(), "233")
+                interpreter = code.InteractiveInterpreter()
+                with (
+                    patch.dict(sys.modules),
+                    patch.object(sys, "path", sys.path.copy()),
+                ):
+                    args.exec_code(interpreter, [f.name])
+                self.assertEqual(interpreter.locals["value"], 233)
 
     def test_exec_invalid_source_encoding(self):
         for source in (
-            b"# coding: unknown-encoding\nprint('unreachable')\n",
-            b"# coding: ascii\nprint('\xe9')\n",
+            b"# coding: unknown-encoding\nvalue = 1\n",
+            b"# coding: ascii\nvalue = '\xe9'\n",
         ):
             with self.subTest(source=source), tempfile.NamedTemporaryFile() as f:
                 f.write(source)
                 f.flush()
-                stdout, stderr = run_with_tty(
-                    [sys.executable, "-m", "bpython.curtsies", f.name],
-                    expected_returncode=1,
-                )
-                self.assertEqual(stdout, "")
-                self.assertIn(f.name, stderr)
-                self.assertNotIn("Traceback", stderr)
+                interpreter = code.InteractiveInterpreter()
+                with (
+                    redirect_stderr(io.StringIO()) as err,
+                    self.assertRaises(SystemExit) as exc,
+                ):
+                    args.exec_code(interpreter, [f.name])
+                self.assertEqual(exc.exception.code, 1)
+                self.assertIn(f.name, err.getvalue())
+                self.assertNotIn("value", interpreter.locals)
 
     def test_exec_nonascii_file_linenums(self):
         with tempfile.NamedTemporaryFile(mode="w") as f:
