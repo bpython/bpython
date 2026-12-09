@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+import warnings
 from contextlib import contextmanager
 from functools import partial
 from importlib import invalidate_caches
@@ -252,6 +253,17 @@ class TestFutureImports(TestCase):
             repl.push("1 / 2")
 
         self.assertEqual(out.getvalue(), "0.5\n0.5\n")
+
+
+class TestSyntaxWarnings(TestCase):
+    def test_syntax_warning_shown_once(self):
+        repl = create_repl()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with captured_output():
+                repl.push('assert (1 + 1 == 2, "math error")')
+        syntax_warnings = [w for w in caught if w.category is SyntaxWarning]
+        self.assertEqual(len(syntax_warnings), 1)
 
 
 class TestStdOutErr(TestCase):

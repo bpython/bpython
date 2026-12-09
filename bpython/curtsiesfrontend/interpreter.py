@@ -1,4 +1,5 @@
 import sys
+import warnings
 from codeop import CommandCompiler
 from collections.abc import Iterable
 from typing import Any, Protocol, Unpack
@@ -143,7 +144,13 @@ def code_finished_will_parse(s: str, compiler: CommandCompiler) -> tuple[bool, b
     True, False means code block is finished because a parse error is predicted
     False, True means code block is unfinished
     False, False isn't possible - an predicted error makes code block done"""
-    try:
-        return bool(compiler(s)), True
-    except (ValueError, SyntaxError, OverflowError):
-        return True, False
+    # This is only a prediction: the code is compiled again when it is run,
+    # which reports any warnings. Silence them here so that they are not
+    # shown twice.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        warnings.simplefilter("ignore", DeprecationWarning)
+        try:
+            return bool(compiler(s)), True
+        except (ValueError, SyntaxError, OverflowError):
+            return True, False
