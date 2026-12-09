@@ -1998,7 +1998,14 @@ class BaseRepl(Repl):
         if self.buffer:
             self.take_back_buffer_line()
             return 0
-        if self.history and not self.history[-1]:
+        if (
+            self.history
+            and not self.history[-1]
+            and self.all_logical_lines
+            and self.all_logical_lines[-1] == ("", LineType.INPUT)
+        ):
+            # Only take back an empty line that produced no output. An empty
+            # line that closed a block and ran it is undone like any other line.
             self.take_back_empty_line()
             return 0
 

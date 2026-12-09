@@ -313,6 +313,34 @@ class TestCurtsiesRewindRedraw(HigherLevelCurtsiesPaintingTest):
         screen = [">>> "]
         self.assert_paint_ignoring_formatting(screen, (0, 4))
 
+    def test_prompt_undo_after_block_with_output(self):
+        self.repl.height = 10
+        undo_requests = []
+        self.repl.request_undo = lambda n=1: undo_requests.append(n)
+        self.enter("for i in range(2):")
+        self.enter("    print(i)")
+        self.enter("")
+        screen = [">>> for i in range(2):", "...     print(i)", "... ", "0", "1", ">>> "]
+        self.assert_paint_ignoring_formatting(screen, (5, 4))
+
+        # The empty line ran the block, so it is undone like any other line
+        # instead of being taken back without reevaluating.
+        self.repl.prompt_undo()
+        self.assertEqual(undo_requests, [1])
+        self.assert_paint_ignoring_formatting(screen, (5, 4))
+        self.undo()
+        screen = [">>> for i in range(2):", "...     print(i)", "... "]
+        self.assert_paint_ignoring_formatting(screen, (2, 4))
+
+    def test_prompt_undo_empty_line(self):
+        self.enter("1 + 1")
+        self.enter("")
+        screen = [">>> 1 + 1", "2", ">>> ", ">>> "]
+        self.assert_paint_ignoring_formatting(screen, (3, 4))
+        self.repl.prompt_undo()
+        screen = [">>> 1 + 1", "2", ">>> "]
+        self.assert_paint_ignoring_formatting(screen, (2, 4))
+
     def test_rewind_contiguity_loss(self):
         self.enter("1 + 1")
         self.enter("2 + 2")
