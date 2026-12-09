@@ -29,8 +29,11 @@ import subprocess
 import sys
 
 
-def get_pager_command(default: str = "less -rf") -> list[str]:
-    return shlex.split(os.environ.get("PAGER", default))
+def get_pager_command(
+    default: str = "less -rf", *, override: str = ""
+) -> list[str]:
+    """Resolve the configured pager, falling back to PAGER or the default."""
+    return shlex.split(override or os.environ.get("PAGER", default))
 
 
 def page_internal(data: str) -> None:
