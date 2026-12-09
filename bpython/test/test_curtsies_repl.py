@@ -7,6 +7,7 @@ import unittest
 from contextlib import contextmanager
 from functools import partial
 from importlib import invalidate_caches
+from pathlib import Path
 from typing import cast
 from unittest import TestCase, mock
 
@@ -425,6 +426,50 @@ class TestCurtsiesReevaluateWithImport(TestCase):
             self.repl.clear_modules_and_reevaluate()
             self.assertIn("a", self.repl.interp.locals)
             self.assertEqual(self.repl.interp.locals["a"], 1)
+
+
+class TestCurtsiesPagerCommand(TestCase):
+    def test_configured_pager_takes_precedence(self):
+        self.assert_pager_command(
+            '[general]\npager = "custom pager" --raw\n',
+            "environment-pager --fallback",
+            ["custom pager", "--raw"],
+        )
+
+    def test_unset_pager_uses_environment(self):
+        self.assert_pager_command(
+            "[general]\n",
+            "environment-pager --fallback",
+            ["environment-pager", "--fallback"],
+        )
+
+    def test_unset_pager_uses_default_without_environment(self):
+        self.assert_pager_command("[general]\n", None, ["less", "-rf"])
+
+    def assert_pager_command(self, config_text, env_pager, expected):
+        repl = create_repl()
+        with tempfile.NamedTemporaryFile() as cfg:
+            cfg.write(config_text.encode("utf-8"))
+            cfg.flush()
+            repl.config = config.Config(Path(cfg.name))
+
+        def check_subprocess(argv):
+            self.assertEqual(argv[:-1], expected)
+            with open(argv[-1], "rb") as paged_file:
+                self.assertEqual(paged_file.read(), b"Pager output")
+
+        with (
+            mock.patch.dict(os.environ),
+            mock.patch.object(
+                repl, "focus_on_subprocess", side_effect=check_subprocess
+            ) as focus,
+        ):
+            if env_pager is None:
+                os.environ.pop("PAGER", None)
+            else:
+                os.environ["PAGER"] = env_pager
+            repl.pager("Pager output")
+            focus.assert_called_once()
 
 
 class TestCurtsiesPagerText(TestCase):
