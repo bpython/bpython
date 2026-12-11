@@ -2132,7 +2132,7 @@ class BaseRepl(Repl):
         """Runs an external pager on text"""
 
         # TODO: make less handle title
-        command = get_pager_command()
+        command = get_pager_command(override=self.config.pager)
         with tempfile.NamedTemporaryFile() as tmp:
             tmp.write(text.encode(getpreferredencoding()))
             tmp.flush()
