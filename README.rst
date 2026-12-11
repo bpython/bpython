@@ -51,6 +51,29 @@ Start bpython by typing ``bpython`` in your terminal. You can exit bpython by
 using the ``exit()`` command or by pressing control-D like regular interactive
 Python.
 
+Manual pages with pipx
+~~~~~~~~~~~~~~~~~~~~~~
+
+pipx makes manual pages available when the wheel includes them. bpython builds
+``bpython(1)`` and ``bpython-config(5)`` when Sphinx is installed in the build
+environment. Installing Sphinx separately with pipx puts it in its own
+environment, where the bpython build cannot use it.
+
+To install bpython with both pages, build a wheel from a fresh checkout on a
+Unix-like system and pass that wheel to pipx.
+
+.. code-block:: bash
+
+    $ python -m venv .venv
+    $ . .venv/bin/activate
+    $ python -m pip install build "setuptools>=77" sphinx
+    $ python -m build --wheel --no-isolation
+    $ pipx install ./dist/bpython-*.whl
+
+If bpython is already installed with pipx, add ``--force`` to the last command
+to replace that installation. Open the pages with ``man 1 bpython`` and
+``man 5 bpython-config``.
+
 ===================
 Features & Examples
 ===================
