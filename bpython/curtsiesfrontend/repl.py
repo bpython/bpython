@@ -1668,7 +1668,7 @@ class BaseRepl(Repl):
                 width,
                 self.lines_for_display,
             )
-            arr[1 : history.height + 1, : history.width] = history
+            paint.copy_display_rows(arr, 1, history)
 
             if arr.height <= min_height:
                 # force scroll down to hide broken history message
@@ -1687,7 +1687,7 @@ class BaseRepl(Repl):
                 width,
                 self.lines_for_display,
             )
-            arr[1 : history.height + 1, : history.width] = history
+            paint.copy_display_rows(arr, 1, history)
 
             if arr.height <= min_height:
                 # force scroll down to hide broken history message
@@ -1699,7 +1699,7 @@ class BaseRepl(Repl):
             history = paint.paint_history(
                 current_line_start_row, width, self.lines_for_display
             )
-            arr[: history.height, : history.width] = history
+            paint.copy_display_rows(arr, 0, history)
 
         self.inconsistent_history = False
 
@@ -1709,10 +1709,7 @@ class BaseRepl(Repl):
             current_line_start_row + current_line.height,
         )
         logger.debug("---current line col slice %r, %r", 0, current_line.width)
-        arr[
-            current_line_start_row : (current_line_start_row + current_line.height),
-            0 : current_line.width,
-        ] = current_line
+        paint.copy_display_rows(arr, current_line_start_row, current_line)
 
         if current_line.height > min_height and not user_quit:
             return arr, (0, 0)  # short circuit, no room for infobox
@@ -1839,17 +1836,11 @@ class BaseRepl(Repl):
                 visible_space_below >= infobox.height
                 or not self.config.curtsies_list_above
             ):
-                arr[
-                    current_line_end_row + 1 : (
-                        current_line_end_row + 1 + infobox.height
-                    ),
-                    0 : infobox.width,
-                ] = infobox
+                paint.copy_display_rows(arr, current_line_end_row + 1, infobox)
             else:
-                arr[
-                    current_line_start_row - infobox.height : current_line_start_row,
-                    0 : infobox.width,
-                ] = infobox
+                paint.copy_display_rows(
+                    arr, current_line_start_row - infobox.height, infobox
+                )
                 logger.debug(
                     "infobox of shape %r added to arr of shape %r",
                     infobox.shape,
@@ -1875,10 +1866,12 @@ class BaseRepl(Repl):
                 [str(events.pp_event(x)) for x in self.last_events if x],
                 self.config,
             )
-            arr[
-                arr.height - last_key_box.height : arr.height,
-                arr.width - last_key_box.width : arr.width,
-            ] = last_key_box
+            paint.copy_display_rows(
+                arr,
+                arr.height - last_key_box.height,
+                last_key_box,
+                arr.width - last_key_box.width,
+            )
 
         if self.config.color_scheme["background"] not in ("d", "D"):
             for r in range(arr.height):

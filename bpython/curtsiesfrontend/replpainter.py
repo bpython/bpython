@@ -46,13 +46,63 @@ def display_linize(
     return display_lines
 
 
+def _array_from_display_rows(lines: list[FmtStr], columns: int) -> FSArray:
+    if all(len(line) <= columns for line in lines):
+        return fsarray(lines, width=columns)
+
+    # Keep code points that share a cell and fill the remaining terminal cells.
+    array = FSArray(len(lines), columns)
+    array.rows[:] = [
+        line if len(line) <= columns else line + " " * (columns - line.width)
+        for line in lines
+    ]
+    return array
+
+
+def copy_display_rows(
+    array: FSArray, start: int, content: FSArray, column: int = 0
+) -> None:
+    stop = start + content.height
+    right_column = column + content.width
+    if all(len(line) <= array.width for line in content) and all(
+        len(line) <= array.width for line in array.rows[start:stop]
+    ):
+        array[start:stop, column:right_column] = content
+        return
+
+    array.rows.extend(fmtstr("") for _ in range(stop - array.height))
+    for index, line in enumerate(content, start):
+        previous = array.rows[index]
+        if len(previous) <= array.width and len(line) <= array.width:
+            array[index : index + 1, column:right_column] = [line]
+            continue
+
+        if column == 0 and right_column == array.width:
+            array.rows[index] = line
+            continue
+
+        prefix = previous.width_aware_slice(slice(0, column))
+        suffix = previous.width_aware_slice(slice(right_column, array.width))
+        if line.width > content.width:
+            line = line.width_aware_slice(slice(0, content.width))
+        left_padding = " " * (column - prefix.width)
+        right_padding = " " * (content.width - line.width) if suffix else ""
+        array.rows[index] = prefix + left_padding + line + right_padding + suffix
+
+
 def paint_history(
     rows: int, columns: int, display_lines: Sequence[str | FmtStr]
 ) -> FSArray:
     lines = []
     for r, line in zip(range(rows), display_lines[-rows:]):
-        lines.append(fmtstr(line[:columns]))
-    result = fsarray(lines, width=columns)
+        display_line = fmtstr(line)
+        try:
+            if display_line.width > columns:
+                display_line = display_line.width_aware_slice(slice(0, columns))
+        except ValueError:
+            display_line = display_line[:columns]
+        lines.append(display_line)
+    result = _array_from_display_rows(lines, columns)
     assert result.shape[0] <= rows, repr(result.shape) + " " + repr(rows)
     assert result.shape[1] <= columns, repr(result.shape) + " " + repr(columns)
     return result
@@ -62,7 +112,7 @@ def paint_current_line(
     rows: int, columns: int, current_display_line: str | FmtStr
 ) -> FSArray:
     lines = display_linize(current_display_line, columns, True)
-    return fsarray(lines, width=columns)
+    return _array_from_display_rows(lines, columns)
 
 
 def paginate(
