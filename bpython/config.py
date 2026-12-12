@@ -30,7 +30,7 @@ from itertools import chain
 from pathlib import Path
 from typing import Any
 
-from xdg import BaseDirectory
+from xdg import XDG_CONFIG_HOME
 
 from .autocomplete import AutocompleteModes
 
@@ -68,7 +68,7 @@ def supports_box_chars() -> bool:
 
 def get_config_home() -> Path:
     """Returns the base directory for bpython's configuration files."""
-    return Path(BaseDirectory.xdg_config_home) / "bpython"
+    return Path(XDG_CONFIG_HOME) / "bpython"
 
 
 def default_config_path() -> Path:
