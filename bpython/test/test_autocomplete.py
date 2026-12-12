@@ -424,3 +424,15 @@ class TestParameterNameCompletion(unittest.TestCase):
             com.matches(5, "func(", funcprops=funcspec),
             {"apple=", "apricot=", "banana=", "carrot="},
         )
+
+    def test_docstring_parameter_names(self):
+        def func():
+            """func(Qt.FocusPolicy, value, *, class, café)"""
+
+        argspec = inspection._getpydocspec(func)
+        funcspec = inspection.FuncProps("func", argspec, False)
+        com = autocomplete.ParameterNameCompletion()
+        self.assertIsNone(com.matches(8, "func(Qt.", funcprops=funcspec))
+        self.assertSetEqual(
+            com.matches(5, "func(", funcprops=funcspec), {"value=", "café="}
+        )
