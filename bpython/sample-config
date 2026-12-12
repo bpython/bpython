@@ -61,6 +61,10 @@
 
 # Enable autoreload feature by default (default: False).
 # default_autoreload = False
+# Line editing mode (default: emacs). Set to vi for vi-style editing:
+# lines start in normal mode, i/a/A/I insert text, ESC returns to
+# normal mode. Also available as --vi / --edit-mode on the command line.
+# edit_mode = emacs
 # Enable autocompletion of brackets and quotes (default: False)
 # brackets_completion = False
 
