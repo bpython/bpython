@@ -80,17 +80,17 @@ class TestPreprocessing(unittest.TestCase):
     def test_blank_lines_in_for_loop(self):
         self.assertIndented("blank_lines_in_for_loop")
 
-    @unittest.skip(
-        "More advanced technique required: need to try compiling and backtracking"
-    )
     def test_blank_line_in_try_catch(self):
         self.assertIndented("blank_line_in_try_catch")
 
-    @unittest.skip(
-        "More advanced technique required: need to try compiling and backtracking"
-    )
     def test_blank_line_in_try_catch_else(self):
         self.assertIndented("blank_line_in_try_catch_else")
+
+    def test_blank_line_in_try_finally(self):
+        self.assertIndented("blank_line_in_try_finally")
+
+    def test_blank_line_in_if_elif_else(self):
+        self.assertIndented("blank_line_in_if_elif_else")
 
     def test_blank_trailing_line(self):
         self.assertIndented("blank_trailing_line")

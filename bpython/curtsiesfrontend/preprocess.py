@@ -37,7 +37,12 @@ def indent_empty_lines(s: str, compiler: CommandCompiler) -> str:
             # "\s*" always matches
             p_indent = indent_empty_lines_re.match(p_line).group()  # type: ignore
             n_indent = indent_empty_lines_re.match(n_line).group()  # type: ignore
-            result_lines.append(min([p_indent, n_indent], key=len) + line)
+            if continues_block(n_line):
+                # the block above goes on with this clause, so the blank line
+                # must not end it
+                result_lines.append(p_indent + line)
+            else:
+                result_lines.append(min([p_indent, n_indent], key=len) + line)
         else:
             result_lines.append(line)
 
@@ -60,6 +65,12 @@ def _compiles(lines: list[str], compiler: CommandCompiler) -> bool:
         return False
 
 
+def continues_block(line: str) -> bool:
+    """Whether a line is a clause continuing the block above it"""
+    words = line.split(maxsplit=1)
+    return bool(words) and words[0].rstrip(":") in BLOCK_CONTINUATION_CLAUSES
+
+
 def starts_new_statement(line: str) -> bool:
     """Whether a line is a statement of its own rather than part of a block"""
     if not line.strip() or line[:1].isspace():
@@ -67,7 +78,7 @@ def starts_new_statement(line: str) -> bool:
     # a comment is inert, and may well be sitting above an 'else:'
     if line.startswith("#"):
         return False
-    return line.split(maxsplit=1)[0].rstrip(":") not in BLOCK_CONTINUATION_CLAUSES
+    return not continues_block(line)
 
 
 def separate_blocks(s: str, compiler: CommandCompiler) -> str:
