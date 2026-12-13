@@ -580,14 +580,16 @@ class ParameterNameCompletion(BaseCompletionType):
         if r is None:
             return None
 
+        # Docstring signatures can include type names such as Qt.FocusPolicy.
+        argspec = funcprops.argspec
         matches = {
             f"{name}="
-            for name in funcprops.argspec.args
-            if isinstance(name, str) and name.startswith(r.word)
+            for name in itertools.chain(argspec.args, argspec.kwonly)
+            if isinstance(name, str)
+            and name.startswith(r.word)
+            and name.isidentifier()
+            and not keyword.iskeyword(name)
         }
-        matches.update(
-            f"{name}=" for name in funcprops.argspec.kwonly if name.startswith(r.word)
-        )
         return matches if matches else None
 
     def locate(self, cursor_offset: int, line: str) -> LinePart | None:
