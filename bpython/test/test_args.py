@@ -78,7 +78,11 @@ class TestExecArgs(unittest.TestCase):
             )
             f.flush()
             _, stderr = run_with_tty(
-                [sys.executable] + ["-m", "bpython.curtsies", f.name]
+                # cwcwidth's extension module doesn't declare support for
+                # free-threaded Python, so importing it emits a RuntimeWarning
+                # that would end up on stderr.
+                [sys.executable, "-W", "ignore::RuntimeWarning"]
+                + ["-m", "bpython.curtsies", f.name]
             )
             self.assertEqual(stderr.strip(), f.name)
 
@@ -92,7 +96,8 @@ class TestExecArgs(unittest.TestCase):
             )
             f.flush()
             _, stderr = run_with_tty(
-                [sys.executable, "-m", "bpython.curtsies", f.name],
+                [sys.executable, "-W", "ignore::RuntimeWarning"]
+                + ["-m", "bpython.curtsies", f.name],
             )
             self.assertEqual(len(stderr), 0)
 
