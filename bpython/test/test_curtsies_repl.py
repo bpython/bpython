@@ -557,6 +557,27 @@ class TestCurtsiesPasteEvents(TestCase):
             ["for i in (1, 2):", "    x = i", "    y = x"],
         )
 
+    def test_blank_lines_before_clauses_in_paste(self):
+        """Blank lines must not end a block before its other clauses (#382)"""
+        self.assertEqual(
+            self.paste(
+                "try:\n    x = 1\n\nexcept ValueError:\n    x = 2\n"
+                "\nelse:\n    x = 3\n\n"
+            ),
+            [
+                "try:",
+                "    x = 1",
+                "    ",
+                "except ValueError:",
+                "    x = 2",
+                "    ",
+                "else:",
+                "    x = 3",
+                "",
+            ],
+        )
+        self.assertEqual(self.repl.interp.locals["x"], 3)
+
     def test_tab_indented_paste(self):
         """Tabs carry indentation and must not be dropped (#1057)"""
         self.assertEqual(

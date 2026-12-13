@@ -38,6 +38,25 @@ else:
     3
 #EndTest
 
+#StartTest-blank_line_in_try_finally
+try:
+    1
+    
+finally:
+    2
+#EndTest
+
+#StartTest-blank_line_in_if_elif_else
+if False:
+    1
+    
+elif True:
+    2
+    
+else:
+    3
+#EndTest
+
 #StartTest-blank_trailing_line
 def foo():
     return 1

@@ -16,6 +16,8 @@ Fixes:
 * #900, #985: Do not crash when output without a trailing newline contains
   control characters
 * #1057: Preserve the indentation of pasted code
+* #382: Keep blank lines in pasted code from ending a block before its
+  except, else, elif or finally clause
 
 Changes to dependencies:
 
