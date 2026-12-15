@@ -152,6 +152,18 @@ def parse(
         "-L",
         help="Log output file",
     )
+    parser.add_argument(
+        "--edit-mode",
+        choices=("emacs", "vi"),
+        default=None,
+        help="Line editing mode: emacs (default) or vi. Overrides the "
+        "edit_mode setting in the config file.",
+    )
+    parser.add_argument(
+        "--vi",
+        action="store_true",
+        help="Use vi line editing mode (same as --edit-mode vi).",
+    )
 
     if extras is not None:
         extras_group = parser.add_argument_group(extras[0], extras[1])
@@ -242,7 +254,12 @@ def parse(
         if key.startswith(("LC", "LANG")) or key == "TERM":
             logger.info("%s: %s", key, value)
 
-    return Config(options.config), options, options.args
+    config = Config(options.config)
+    if options.vi:
+        config.edit_mode = "vi"
+    elif options.edit_mode is not None:
+        config.edit_mode = options.edit_mode
+    return config, options, options.args
 
 
 def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None:

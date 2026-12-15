@@ -248,8 +248,12 @@ General information:
   two configuration options: `pastebin_show_url` and `pastebin_removal_url`. If
   you have your bpython configured to run against an old version of `pinnwand`
   please update it.
-
 New features:
+* #886: Add vi line editing mode for the curtsies frontend. Set
+  ``edit_mode = vi`` in the config file (or pass ``--vi`` /
+  ``--edit-mode vi``) to edit lines in normal, insert, replace and
+  visual modes, with counts, operators, a yank register, undo and
+  history search.
 
 Fixes:
 
