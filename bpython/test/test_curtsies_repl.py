@@ -1,4 +1,5 @@
 import code
+import contextvars
 import io
 import os
 import sys
@@ -260,6 +261,10 @@ class TestSyntaxWarnings(TestCase):
         repl = create_repl()
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
+            # Free-threaded builds keep the warning filters in a context
+            # variable, and the REPL runs code in its own context, so make
+            # that context inherit the filter set above.
+            repl.coderunner.context = contextvars.copy_context()
             with captured_output():
                 repl.push('assert (1 + 1 == 2, "math error")')
         syntax_warnings = [w for w in caught if w.category is SyntaxWarning]
