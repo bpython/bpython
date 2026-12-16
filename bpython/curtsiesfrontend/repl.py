@@ -75,7 +75,7 @@ from .manual_readline import (
 )
 from .parse import color_for_letter, func_for_letter
 from .parse import parse as bpythonparse
-from .preprocess import preprocess
+from .preprocess import dedent_paste, preprocess
 
 if TYPE_CHECKING:
     from _typeshed.importlib import MetaPathFinderProtocol
@@ -715,8 +715,16 @@ class BaseRepl(Repl):
                         else:
                             self.process_event(ee)
                 else:
-                    simple_events = just_simple_events(e.events)
-                    source = preprocess("".join(simple_events), self.interp.compile)
+                    source = "".join(just_simple_events(e.events))
+                    if (
+                        self.config.curtsies_dedent_pasted_code
+                        and "\n" in source
+                        and not self.stdin.has_focus
+                        and not self.buffer
+                        and not self.current_line
+                    ):
+                        source = dedent_paste(source)
+                    source = preprocess(source, self.interp.compile)
                     for ee in source:
                         if self.stdin.has_focus:
                             self.stdin.process_event(ee)

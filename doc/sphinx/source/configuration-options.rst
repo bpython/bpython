@@ -444,6 +444,12 @@ This refers to the ``[curtsies]`` section in your config file.
 
 .. versionadded:: 0.13
 
+dedent_pasted_code
+^^^^^^^^^^^^^^^^^^
+Remove the indentation shared by all non-blank lines of a paste at an empty
+top-level prompt (default: False). Pasting into an existing block or into
+a program's input is unchanged.
+
 list_above
 ^^^^^^^^^^
 Default: False

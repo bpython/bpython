@@ -2,8 +2,11 @@
 etc)"""
 
 from codeop import CommandCompiler
+from io import StringIO
 from itertools import chain, islice, tee
 from re import Match
+from textwrap import dedent
+from tokenize import STRING, TokenError, generate_tokens, tok_name
 
 from ..lazyre import LazyReCompile
 
@@ -111,6 +114,30 @@ def separate_blocks(s: str, compiler: CommandCompiler) -> str:
             buffer = []
 
     return "\n".join(result_lines)
+
+
+def dedent_paste(source: str) -> str:
+    """Remove common indentation while retaining multiline literal contents."""
+    dedented = dedent(source)
+    if dedented == source:
+        return source
+
+    original_lines = source.split("\n")
+    lines = dedented.split("\n")
+    try:
+        for token in generate_tokens(StringIO(dedented).readline):
+            if token.type == STRING or tok_name[token.type] in (
+                "FSTRING_MIDDLE",
+                "TSTRING_MIDDLE",
+            ):
+                # The first line's prefix is outside the literal; following
+                # line prefixes, including the closing line, are part of it.
+                lines[token.start[0] : token.end[0]] = original_lines[
+                    token.start[0] : token.end[0]
+                ]
+    except (SyntaxError, TokenError):
+        return source
+    return "\n".join(lines)
 
 
 def preprocess(s: str, compiler: CommandCompiler) -> str:
