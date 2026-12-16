@@ -122,6 +122,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "dedent_after": 1,
         "default_autoreload": False,
         "editor": default_editor(),
+        "pager": "",
         "flush_output": True,
         "import_completion_skiplist": ":".join(  # noqa: FLY002
             (
@@ -254,6 +255,10 @@ class Config:
             "general", "highlight_show_source"
         )
         self.editor = config.get("general", "editor")
+        env_pager = os.environ.get("PAGER", "")
+        self.pager = config.get("general", "pager") or (
+            env_pager if env_pager.strip() else "less -rf"
+        )
         self.hist_length = config.getint("general", "hist_length")
         self.hist_duplicates = config.getboolean("general", "hist_duplicates")
         self.flush_output = config.getboolean("general", "flush_output")

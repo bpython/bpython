@@ -46,6 +46,11 @@
 # the line below that will take precedence
 # editor = vi
 
+# External pager for bpython's help and source views. An empty setting uses
+# $PAGER, or less -rf if $PAGER is not set. This example disables LESS=-F only
+# for the pager used by bpython.
+# pager = less -rf -+F
+
 # Whether to append .py to the filename while saving session to a file.
 # (default: False)
 # save_append_py = False

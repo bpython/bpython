@@ -77,6 +77,16 @@ hist_length
 ^^^^^^^^^^^
 Number of lines to store in history (set to 0 to disable) (default: 100).
 
+pager
+^^^^^
+External pager command for help and source views in the default Curtsies
+frontend. A nonempty setting takes precedence over ``$PAGER``; otherwise
+bpython uses ``$PAGER`` or ``less -rf`` if it is unset. Commands can include
+arguments; bpython does not run them through a shell.
+
+For example, ``pager = less -rf -+F`` keeps help visible when your global
+``LESS`` setting includes ``--quit-if-one-screen``.
+
 paste_time
 ^^^^^^^^^^
 The time between keypresses before pastemode is deactivated in bpython-curses (default: 0.02).
