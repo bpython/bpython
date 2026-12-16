@@ -446,30 +446,36 @@ class TestCurtsiesPagerCommand(TestCase):
     def test_unset_pager_uses_default_without_environment(self):
         self.assert_pager_command("[general]\n", None, ["less", "-rf"])
 
+    def test_blank_environment_uses_default(self):
+        for env_pager in ("", "   "):
+            with self.subTest(env_pager=env_pager):
+                self.assert_pager_command(
+                    "[general]\npager =\n", env_pager, ["less", "-rf"]
+                )
+
     def assert_pager_command(self, config_text, env_pager, expected):
         repl = create_repl()
-        with tempfile.NamedTemporaryFile() as cfg:
-            cfg.write(config_text.encode("utf-8"))
-            cfg.flush()
-            repl.config = config.Config(Path(cfg.name))
 
         def check_subprocess(argv):
             self.assertEqual(argv[:-1], expected)
             with open(argv[-1], "rb") as paged_file:
                 self.assertEqual(paged_file.read(), b"Pager output")
 
-        with (
-            mock.patch.dict(os.environ),
-            mock.patch.object(
-                repl, "focus_on_subprocess", side_effect=check_subprocess
-            ) as focus,
-        ):
+        with mock.patch.dict(os.environ), tempfile.NamedTemporaryFile() as cfg:
             if env_pager is None:
                 os.environ.pop("PAGER", None)
             else:
                 os.environ["PAGER"] = env_pager
-            repl.pager("Pager output")
-            focus.assert_called_once()
+            cfg.write(config_text.encode("utf-8"))
+            cfg.flush()
+            repl.config = config.Config(Path(cfg.name))
+            os.environ["PAGER"] = "changed-after-config --wrong"
+
+            with mock.patch.object(
+                repl, "focus_on_subprocess", side_effect=check_subprocess
+            ) as focus:
+                repl.pager("Pager output")
+                focus.assert_called_once()
 
 
 class TestCurtsiesPagerText(TestCase):
