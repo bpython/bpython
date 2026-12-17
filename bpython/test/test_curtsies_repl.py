@@ -3,6 +3,7 @@ import io
 import os
 import sys
 import tempfile
+import time
 import unittest
 import warnings
 from contextlib import contextmanager
@@ -40,6 +41,35 @@ class TestCurtsiesRepl(TestCase):
 
     def cfwp(self, source):
         return interpreter.code_finished_will_parse(source, self.repl.interp.compile)
+
+    def test_attribute_completion_stops_after_opening_parenthesis(self):
+        for prefix in ("", "str("):
+            with self.subTest(prefix=prefix):
+                repl = create_repl()
+                repl.interp.locals["time"] = time
+                for character in prefix + "time.time":
+                    repl.process_event(character)
+                self.assertIn("time.time_ns", repl.matches_iter.matches)
+
+                repl.process_event("(")
+
+                self.assertEqual(repl.matches_iter.matches, [])
+                self.assertIsNotNone(repl.funcprops)
+                self.assertEqual(repl.funcprops.func, "time.time")
+                self.assertTrue(repl.list_win_visible)
+
+    def test_nested_method_call_keeps_parameter_completion(self):
+        class Target:
+            def method(self, scale=None):
+                pass
+
+        self.repl.interp.locals["obj"] = Target()
+        for character in "str(obj.method(":
+            self.repl.process_event(character)
+
+        self.assertIn("scale=", self.repl.matches_iter.matches)
+        self.assertIsNotNone(self.repl.funcprops)
+        self.assertEqual(self.repl.funcprops.func, "obj.method")
 
     def test_code_finished_will_parse(self):
         self.repl.buffer = ["1 + 1"]
