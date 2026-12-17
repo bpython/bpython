@@ -253,6 +253,9 @@ def current_dotted_attribute(cursor_offset: int, line: str) -> LinePart | None:
     """The dotted attribute-object pair before the cursor"""
     match = current_word(cursor_offset, line)
     if match is not None and "." in match.word[1:]:
+        # The cursor is inside the call, not in the attribute name.
+        if match.stop == cursor_offset and match.word.endswith("("):
+            return None
         return match
     return None
 
