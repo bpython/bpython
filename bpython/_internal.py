@@ -11,7 +11,7 @@ class _Helper:
     def __init__(self) -> None:
         if hasattr(pydoc.Helper, "output"):
             # See issue #228
-            self.helper = pydoc.Helper(sys.stdin, None)
+            self.helper = pydoc.Helper()
         else:
             self.helper = pydoc.Helper(sys.stdin, sys.stdout)
 
