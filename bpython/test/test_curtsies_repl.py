@@ -533,6 +533,29 @@ class TestCurtsiesPasteEvents(TestCase):
             if line_type == LineType.INPUT
         ]
 
+    def test_repaint_pasted_output_before_code_finishes(self):
+        seen_before_finish = []
+
+        def finish():
+            seen_before_finish.append(repaint.call_count)
+
+        self.repl.interp.locals["finish"] = finish
+        with (
+            self.repl,
+            mock.patch.object(
+                self.repl, "_paint_paste_output", create=True
+            ) as repaint,
+            mock.patch.object(curtsiesrepl.time, "monotonic", return_value=5.0),
+        ):
+            self.paste('print("visible"); finish()\n')
+            self.paste('print("second"); finish()\n')
+
+        # Several writes within one paste are coalesced, but a new paste
+        # paints its own first output even when it starts immediately.
+        self.assertEqual(seen_before_finish, [1, 2])
+        self.assertFalse(self.repl.fake_refresh_requested)
+        self.assertFalse(self.repl.coderunner.running)
+
     def test_repeated_content_keys_are_not_compressed(self):
         """A run of spaces is indentation, not a key being held down"""
         for key in ("<SPACE>", "<TAB>", "<Ctrl-j>"):

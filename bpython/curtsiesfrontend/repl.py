@@ -98,6 +98,8 @@ EDIT_SESSION_HEADER = """### current bpython session - make changes and save to 
 # i.e. control characters like '<Ctrl-a>' will be stripped
 MAX_EVENTS_POSSIBLY_NOT_PASTE = 20
 
+PASTE_OUTPUT_PAINT_INTERVAL = 1 / 30
+
 # Keys that insert text instead of performing an action, mapped to the
 # character they stand for. In a paste these carry the content of the pasted
 # code - in particular the whitespace making up its indentation - so unlike
@@ -395,6 +397,7 @@ class BaseRepl(Repl):
 
         self.reevaluating = False
         self.fake_refresh_requested = False
+        self._last_paste_output_paint = float("-inf")
 
         self.status_bar = StatusBar(
             config,
@@ -552,6 +555,9 @@ class BaseRepl(Repl):
         RefreshRequestEvent."""
         raise NotImplementedError
 
+    def _paint_paste_output(self) -> None:
+        """Paint output while pasted code is paused for a refresh."""
+
     def _request_reload(self, files_modified: Sequence[str]) -> None:
         """Like request_refresh, but for reload requests events."""
         raise NotImplementedError
@@ -579,6 +585,13 @@ class BaseRepl(Repl):
         """Request that the bpython display to be refreshed soon."""
         if self.reevaluating or self.paste_mode:
             self.fake_refresh_requested = True
+            if self.paste_mode and not self.reevaluating:
+                # The paste loop handles this refresh synchronously instead
+                # of returning to the input loop that normally paints.
+                now = time.monotonic()
+                if now - self._last_paste_output_paint >= PASTE_OUTPUT_PAINT_INTERVAL:
+                    self._last_paste_output_paint = now
+                    self._paint_paste_output()
         else:
             self._request_refresh()
 
@@ -1884,6 +1897,8 @@ class BaseRepl(Repl):
     @contextlib.contextmanager
     def in_paste_mode(self) -> Iterator[None]:
         orig_value = self.paste_mode
+        if not orig_value:
+            self._last_paste_output_paint = float("-inf")
         self.paste_mode = True
         yield
         self.paste_mode = orig_value
