@@ -11,6 +11,8 @@ New features:
 
 
 Fixes:
+* #824: Honor the configured backspace key in file prompts and reset the
+  cursor between prompts
 * #747: Do not crash when printing text that the terminal encoding cannot
   represent
 * #900, #985: Do not crash when output without a trailing newline contains
