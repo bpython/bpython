@@ -10,8 +10,8 @@ ScheduledEvent = namedtuple("ScheduledEvent", ["when", "event"])
 
 
 class TestResizeDuringRender(unittest.TestCase):
-    def test_defer_cursor_query(self):
-        repl = object.__new__(FullCurtsiesRepl)
+    def setUp(self):
+        repl = self.repl = object.__new__(FullCurtsiesRepl)
         repl.height, repl.width = 24, 80
         repl.scroll_offset = 0
         repl.window = Mock()
@@ -26,11 +26,45 @@ class TestResizeDuringRender(unittest.TestCase):
 
         repl.window.render_to_terminal.side_effect = render
         repl.paint = Mock(return_value=([], (0, 0)))
+
+    def test_defer_cursor_query(self):
+        repl = self.repl
         repl.process_event_and_paint(None)
 
         repl.window.get_cursor_vertical_diff.assert_called_once_with()
         self.assertEqual((repl.height, repl.width), (30, 90))
         self.assertEqual(repl.scroll_offset, 2)
+
+    def test_resize_during_exit_preserves_system_exit(self):
+        repl = self.repl
+        exit_request = SystemExit(19)
+        repl.process_event = Mock(side_effect=exit_request)
+
+        with self.assertRaises(SystemExit) as raised:
+            repl.process_event_and_paint("x")
+
+        self.assertIs(raised.exception, exit_request)
+        repl.window.get_cursor_vertical_diff.assert_called_once_with()
+        self.assertEqual(repl.scroll_offset, 2)
+
+    def test_resize_is_immediate_after_failed_render(self):
+        repl = self.repl
+
+        def fail(array, cursor_pos):
+            repl.sigwinch_handler(0, None)
+            repl.window.get_cursor_vertical_diff.assert_not_called()
+            raise OSError
+
+        repl.scroll_offset = 4
+        repl.window.render_to_terminal.side_effect = fail
+        with self.assertRaises(OSError):
+            repl.process_event_and_paint(None)
+        repl.window.get_cursor_vertical_diff.assert_not_called()
+
+        repl.sigwinch_handler(0, None)
+        repl.window.get_cursor_vertical_diff.assert_called_once_with()
+        self.assertEqual((repl.height, repl.width), (30, 90))
+        self.assertEqual(repl.scroll_offset, 3)
 
 
 class EventGenerator:
