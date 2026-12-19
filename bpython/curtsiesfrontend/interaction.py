@@ -4,10 +4,11 @@ from typing import cast
 
 import greenlet
 from curtsies import events
+from curtsies.configfile_keynames import keymap as key_dispatch
 
 from ..config import Config
 from ..curtsiesfrontend.events import RefreshRequestEvent
-from ..curtsiesfrontend.manual_readline import edit_keys
+from ..curtsiesfrontend.manual_readline import backspace, edit_keys
 from ..repl import Interaction
 
 
@@ -92,11 +93,6 @@ class StatusBar(Interaction):
         elif e == "<ESC>" or isinstance(e, events.SigIntEvent):
             self.request_context.switch(False)
             self.escape()
-        elif e in edit_keys:
-            assert isinstance(e, str)
-            self.cursor_offset_in_line, self._current_line = edit_keys.simple_edits[e](
-                self.cursor_offset_in_line, self._current_line
-            )
         elif e == "<Ctrl-c>":  # TODO can this be removed?
             raise KeyboardInterrupt()
         elif e == "<Ctrl-d>":  # TODO this isn't a very intuitive behavior
@@ -105,6 +101,15 @@ class StatusBar(Interaction):
             line = self._current_line
             self.escape()
             self.request_context.switch(line)
+        elif self.in_prompt and e in key_dispatch[self.config.backspace_key]:
+            self.cursor_offset_in_line, self._current_line = backspace(
+                self.cursor_offset_in_line, self._current_line
+            )
+        elif e in edit_keys:
+            assert isinstance(e, str)
+            self.cursor_offset_in_line, self._current_line = edit_keys.simple_edits[e](
+                self.cursor_offset_in_line, self._current_line
+            )
         elif self.in_confirm:
             assert isinstance(e, str)
             if e.lower() == "y":
@@ -134,6 +139,7 @@ class StatusBar(Interaction):
         self.in_confirm = False
         self.prompt = ""
         self._current_line = ""
+        self.cursor_offset_in_line = 0
 
     @property
     def current_line(self) -> str:
