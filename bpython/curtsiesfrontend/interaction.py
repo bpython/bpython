@@ -4,6 +4,7 @@ from typing import cast
 
 import greenlet
 from curtsies import events
+from curtsies.configfile_keynames import keymap as key_dispatch
 
 from ..config import Config
 from ..curtsiesfrontend.events import RefreshRequestEvent
@@ -82,6 +83,12 @@ class StatusBar(Interaction):
         """Returns True if shutting down"""
         assert self.in_prompt or self.in_confirm or self.waiting_for_refresh
         assert self.request_context is not None
+        if (
+            self.in_prompt
+            and isinstance(e, str)
+            and e in key_dispatch[self.config.backspace_key]
+        ):
+            e = "<BACKSPACE>"
         if isinstance(e, RefreshRequestEvent):
             self.waiting_for_refresh = False
             self.request_context.switch()
@@ -134,6 +141,7 @@ class StatusBar(Interaction):
         self.in_confirm = False
         self.prompt = ""
         self._current_line = ""
+        self.cursor_offset_in_line = 0
 
     @property
     def current_line(self) -> str:

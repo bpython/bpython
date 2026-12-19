@@ -11,6 +11,7 @@ from importlib import invalidate_caches
 from typing import cast
 from unittest import TestCase, mock
 
+import greenlet
 from curtsies import events, fmtstr
 from curtsies.window import CursorAwareWindow
 
@@ -54,6 +55,26 @@ class TestCurtsiesRepl(TestCase):
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
         self.repl.buffer = ["def foo(x):", "    return 1", ""]
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
+
+    def test_backspace_in_file_prompt(self):
+        bar = self.repl.status_bar
+        answers = []
+        for binding, key in (
+            ("C-h", "<BACKSPACE>"),
+            ("C-h", "<BACKSPACE>"),
+            ("C-h", "<Ctrl-h>"),
+            ("F8", "<F8>"),
+        ):
+            with self.subTest(binding=binding, key=key):
+                bar.config.backspace_key = binding
+                answers.clear()
+                prompt = greenlet.greenlet(
+                    lambda: answers.append(bar.file_prompt("Save: "))
+                )
+                prompt.switch()
+                for event in ("a", "x", key, "b", "<Ctrl-j>"):
+                    self.repl.process_event(event)
+                self.assertEqual(answers, ["ab"])
 
     def test_external_communication(self):
         self.repl.send_current_block_to_external_editor()
