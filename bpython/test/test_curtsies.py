@@ -1,11 +1,36 @@
 import unittest
 from collections import namedtuple
+from unittest.mock import Mock
 
 import curtsies.events
 
-from bpython.curtsies import combined_events
+from bpython.curtsies import FullCurtsiesRepl, combined_events
 
 ScheduledEvent = namedtuple("ScheduledEvent", ["when", "event"])
+
+
+class TestResizeDuringRender(unittest.TestCase):
+    def test_defer_cursor_query(self):
+        repl = object.__new__(FullCurtsiesRepl)
+        repl.height, repl.width = 24, 80
+        repl.scroll_offset = 0
+        repl.window = Mock()
+        repl.window.get_term_hw.return_value = (30, 90)
+        repl.window.get_cursor_vertical_diff.return_value = 1
+
+        def render(array, cursor_pos):
+            repl.sigwinch_handler(0, None)
+            repl.sigwinch_handler(0, None)
+            repl.window.get_cursor_vertical_diff.assert_not_called()
+            return 3
+
+        repl.window.render_to_terminal.side_effect = render
+        repl.paint = Mock(return_value=([], (0, 0)))
+        repl.process_event_and_paint(None)
+
+        repl.window.get_cursor_vertical_diff.assert_called_once_with()
+        self.assertEqual((repl.height, repl.width), (30, 90))
+        self.assertEqual(repl.scroll_offset, 2)
 
 
 class EventGenerator:

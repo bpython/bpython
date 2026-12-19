@@ -18,6 +18,7 @@ Fixes:
 * #1057: Preserve the indentation of pasted code
 * #382: Keep blank lines in pasted code from ending a block before its
   except, else, elif or finally clause
+* #1037: Avoid reentrant cursor queries when resizing during terminal output
 
 Changes to dependencies:
 

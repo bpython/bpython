@@ -363,6 +363,9 @@ class BaseRepl(Repl):
     Subclasses are responsible for implementing several methods.
     """
 
+    _render_depth = 0
+    _resize_pending = False
+
     def __init__(
         self,
         config: Config,
@@ -640,6 +643,15 @@ class BaseRepl(Repl):
         return False
 
     def sigwinch_handler(self, signum: int, frame: FrameType | None) -> None:
+        # Querying the cursor flushes the output stream. Don't re-enter it
+        # if SIGWINCH interrupted a terminal write.
+        if self._render_depth:
+            self._resize_pending = True
+            return
+        self._handle_resize()
+
+    def _handle_resize(self) -> None:
+        self._resize_pending = False
         old_rows, old_columns = self.height, self.width
         self.height, self.width = self.get_term_hw()
         cursor_dy = self.get_cursor_vertical_diff()
