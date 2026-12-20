@@ -61,15 +61,24 @@ class TestCurtsiesRepl(TestCase):
     def test_nested_method_call_keeps_parameter_completion(self):
         class Target:
             def method(self, scale=None):
-                pass
+                return scale
 
         self.repl.interp.locals["obj"] = Target()
-        for character in "str(obj.method(":
+        for character in "result = str(obj.method(":
             self.repl.process_event(character)
 
         self.assertIn("scale=", self.repl.matches_iter.matches)
         self.assertIsNotNone(self.repl.funcprops)
         self.assertEqual(self.repl.funcprops.func, "obj.method")
+
+        self.repl.process_event("s")
+        self.repl.process_event("c")
+        self.repl.on_tab()
+        self.assertEqual(self.repl.current_line, "result = str(obj.method(scale=")
+        for character in "3))":
+            self.repl.process_event(character)
+        self.repl.on_enter()
+        self.assertEqual(self.repl.interp.locals["result"], "3")
 
     def test_code_finished_will_parse(self):
         self.repl.buffer = ["1 + 1"]
