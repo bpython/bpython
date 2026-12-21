@@ -118,25 +118,27 @@ def separate_blocks(s: str, compiler: CommandCompiler) -> str:
 
 def dedent_paste(source: str) -> str:
     """Remove common indentation while retaining multiline literal contents."""
-    dedented = dedent(source)
-    if dedented == source:
-        return source
-
-    original_lines = source.split("\n")
-    lines = dedented.split("\n")
+    literal_lines: set[int] = set()
     try:
-        for token in generate_tokens(StringIO(dedented).readline):
+        for token in generate_tokens(StringIO(source).readline):
             if token.type == STRING or tok_name[token.type] in (
                 "FSTRING_MIDDLE",
                 "TSTRING_MIDDLE",
             ):
-                # The first line's prefix is outside the literal; following
-                # line prefixes, including the closing line, are part of it.
-                lines[token.start[0] : token.end[0]] = original_lines[
-                    token.start[0] : token.end[0]
-                ]
+                # Exclude continuation lines from the indentation calculation.
+                # Their leading whitespace belongs to the literal, not the code.
+                literal_lines.update(range(token.start[0], token.end[0]))
     except (SyntaxError, TokenError):
         return source
+
+    original_lines = source.split("\n")
+    code = "\n".join(
+        "" if index in literal_lines else line
+        for index, line in enumerate(original_lines)
+    )
+    lines = dedent(code).split("\n")
+    for index in literal_lines:
+        lines[index] = original_lines[index]
     return "\n".join(lines)
 
 
