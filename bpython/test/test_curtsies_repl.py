@@ -570,6 +570,18 @@ class TestCurtsiesPasteEvents(TestCase):
             self.paste('    value = """one\n    two\n    """\n')
         self.assertEqual(self.repl.interp.locals.get("value"), "one\n    two\n    ")
 
+    def test_opt_in_dedents_code_around_unindented_string_content(self):
+        self.repl.config.curtsies_dedent_pasted_code = True
+        examples = (
+            ('"""first\nunindented\n    """', "first\nunindented\n    "),
+            ('f"""first\n{2 + 2}\n    """', "first\n4\n    "),
+        )
+        for literal, expected in examples:
+            with self.subTest(literal=literal), captured_output():
+                self.paste(f"    pasted_value = {literal}\n    paste_marker = 42\n")
+                self.assertEqual(self.repl.interp.locals.pop("paste_marker", None), 42)
+                self.assertEqual(self.repl.interp.locals.pop("pasted_value"), expected)
+
     def test_paste_preserves_common_indentation_by_default(self):
         with captured_output():
             lines = self.paste("    result = 4\n")
