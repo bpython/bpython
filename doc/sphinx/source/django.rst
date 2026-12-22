@@ -38,9 +38,11 @@ To this ``~/.pythonrc`` file you add the following lines:
   .. code-block:: python
 
     try:
-        from django.core.management import setup_environ
+        import os
+        import django
         import settings
-        setup_environ(settings)
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
+        django.setup()
 
         if settings.PINAX_ROOT:
             import sys
