@@ -900,7 +900,7 @@ class Repl(metaclass=abc.ABCMeta):
         except OSError as e:
             self.interact.notify(f"Error writing file '{path}': {e!s}")
         else:
-            self.interact.notify("Saved to {path}.")
+            self.interact.notify(f"Saved to {path}.")
 
     def copy2clipboard(self) -> None:
         """Copy current content to clipboard."""
