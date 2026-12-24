@@ -585,6 +585,50 @@ class TestCurtsiesPasteEvents(TestCase):
             ["for i in (1, 2):", "    x = i", "    y = x"],
         )
 
+    def type_while_running(self, source, keys):
+        """Run source and process keys that were typed before it finished"""
+        self.repl.interp.locals["seen"] = []
+        self.repl.current_line = source
+        p = events.PasteEvent()
+        p.events = ["<Ctrl-m>"] + keys
+        with self.repl:
+            self.repl.process_event(p)
+        self.assertFalse(self.repl.coderunner.running)
+        return self.repl.interp.locals["seen"]
+
+    def test_keys_typed_while_code_prints(self):
+        """Printing code must finish before the next key is handled (#748)"""
+        seen = self.type_while_running(
+            "print(1); print(2); seen.append(3)", ["<UP>", "<Ctrl-m>", "x"]
+        )
+        self.assertEqual(seen, [3, 3])
+        self.assertEqual(self.repl.current_line, "x")
+
+    def test_keys_typed_before_code_reads_input(self):
+        seen = self.type_while_running(
+            "print(1); seen.append(input()); print(2); seen.append(3)",
+            ["b", "<LEFT>", "a", "<Ctrl-m>", "x"],
+        )
+        self.assertEqual(seen, ["ab", 3])
+        self.assertEqual(self.repl.current_line, "x")
+
+    def test_plain_keys_typed_before_code_reads_input(self):
+        """Without special keys the event is handled as a real paste"""
+        seen = self.type_while_running(
+            "print(1); seen.append(input()); print(2); seen.append(3)",
+            ["a", "b", "<Ctrl-m>", "x"],
+        )
+        self.assertEqual(seen, ["ab", 3])
+        self.assertEqual(self.repl.current_line, "x")
+
+    def test_status_message_between_typed_keys(self):
+        """A message needs a refresh, but there is no code to resume"""
+        seen = self.type_while_running(
+            "print(1); seen.append(2)", ["<Ctrl-g>", "x"]
+        )
+        self.assertEqual(seen, [2])
+        self.assertEqual(self.repl.current_line, "x")
+
 
 if __name__ == "__main__":
     unittest.main()
