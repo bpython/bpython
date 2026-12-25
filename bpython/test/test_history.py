@@ -123,3 +123,27 @@ class TestHistoryFileAccess(unittest.TestCase):
 
     def tearDown(self):
         self.tempdir = None
+
+
+class TestHistoryForwardIncludeCurrent(unittest.TestCase):
+    def setUp(self):
+        self.history = History(entries=["alpha", "beta"])
+        self.history.enter("zzz")
+        self.assertEqual(self.history.back(start=False), "beta")
+        self.assertEqual(self.history.back(start=False), "alpha")
+
+    def test_forward_partial_search_include_current(self):
+        self.assertEqual(
+            self.history.forward(search=True, target="bet", include_current=True),
+            "beta",
+        )
+
+    def test_forward_prefix_search_include_current(self):
+        # The current entry itself matches, so the index must not move.
+        self.assertEqual(
+            self.history.forward(target="alp", include_current=True), "alpha"
+        )
+        self.assertEqual(self.history.index, 2)
+
+    def test_forward_search_default_unchanged(self):
+        self.assertEqual(self.history.forward(search=True, target="bet"), "beta")
