@@ -7,7 +7,7 @@ from typing import TypeVar
 
 from curtsies import FmtStr, FSArray, fmtstr, fsarray
 from curtsies.fmtfuncs import bold
-from curtsies.formatstring import linesplit
+from curtsies.formatstring import linesplit, remove_ansi
 
 from ..config import Config
 from ..inspection import FuncProps
@@ -36,11 +36,14 @@ def display_linize(
         display_lines = list(msg.width_aware_splitlines(columns))
     # use old method if wcwidth can't determine width of msg
     except ValueError:
+        # Strip ANSI escape codes before calculating width to ensure
+        # correct line splitting (visible width vs raw string length)
+        clean_msg = remove_ansi(msg.s)
         display_lines = [
             msg[start:end]
             for start, end in zip(
-                range(0, len(msg), columns),
-                range(columns, len(msg) + columns, columns),
+                range(0, len(clean_msg), columns),
+                range(columns, len(clean_msg) + columns, columns),
             )
         ]
     return display_lines
