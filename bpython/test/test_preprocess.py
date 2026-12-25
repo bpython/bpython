@@ -7,7 +7,7 @@ from codeop import CommandCompiler
 from functools import partial
 
 from bpython.curtsiesfrontend.interpreter import code_finished_will_parse
-from bpython.curtsiesfrontend.preprocess import preprocess
+from bpython.curtsiesfrontend.preprocess import dedent_paste, preprocess
 from bpython.test.fodder import original, processed
 
 preproc = partial(preprocess, compiler=CommandCompiler())
@@ -170,3 +170,9 @@ class TestSeparateBlocks(unittest.TestCase):
     def test_backslash_continuation_is_left_alone(self):
         source = "a = 1 + \\\n    2\nprint(a)\n"
         self.assertEqual(preproc(source), source)
+
+
+class TestDedentPaste(unittest.TestCase):
+    def test_incomplete_multiline_string_is_unchanged(self):
+        source = '    value = """first\n    second\n'
+        self.assertEqual(dedent_paste(source), source)

@@ -2,8 +2,11 @@
 etc)"""
 
 from codeop import CommandCompiler
+from io import StringIO
 from itertools import chain, islice, tee
 from re import Match
+from textwrap import dedent
+from tokenize import STRING, TokenError, generate_tokens, tok_name
 
 from ..lazyre import LazyReCompile
 
@@ -111,6 +114,32 @@ def separate_blocks(s: str, compiler: CommandCompiler) -> str:
             buffer = []
 
     return "\n".join(result_lines)
+
+
+def dedent_paste(source: str) -> str:
+    """Remove common indentation while retaining multiline literal contents."""
+    literal_lines: set[int] = set()
+    try:
+        for token in generate_tokens(StringIO(source).readline):
+            if token.type == STRING or tok_name[token.type] in (
+                "FSTRING_MIDDLE",
+                "TSTRING_MIDDLE",
+            ):
+                # Exclude continuation lines from the indentation calculation.
+                # Their leading whitespace belongs to the literal, not the code.
+                literal_lines.update(range(token.start[0], token.end[0]))
+    except (SyntaxError, TokenError):
+        return source
+
+    original_lines = source.split("\n")
+    code = "\n".join(
+        "" if index in literal_lines else line
+        for index, line in enumerate(original_lines)
+    )
+    lines = dedent(code).split("\n")
+    for index in literal_lines:
+        lines[index] = original_lines[index]
+    return "\n".join(lines)
 
 
 def preprocess(s: str, compiler: CommandCompiler) -> str:

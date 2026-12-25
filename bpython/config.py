@@ -198,6 +198,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "trim_prompts": False,
     },
     "curtsies": {
+        "dedent_pasted_code": False,
         "list_above": False,
         "right_arrow_completion": True,
     },
@@ -315,6 +316,9 @@ class Config:
         )
         self.save_append_py = config.getboolean("general", "save_append_py")
 
+        self.curtsies_dedent_pasted_code = config.getboolean(
+            "curtsies", "dedent_pasted_code"
+        )
         self.curtsies_list_above = config.getboolean("curtsies", "list_above")
         self.curtsies_right_arrow_completion = config.getboolean(
             "curtsies", "right_arrow_completion"

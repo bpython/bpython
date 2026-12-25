@@ -94,6 +94,10 @@
 
 [curtsies]
 
+# Remove common indentation from code pasted at an empty top-level prompt
+# (default: False).
+# dedent_pasted_code = False
+
 # Allow the the completion and docstring box above the current line
 # (default: False)
 # list_above = False

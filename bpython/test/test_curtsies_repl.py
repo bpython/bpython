@@ -679,6 +679,43 @@ class TestCurtsiesPasteEvents(TestCase):
         self.assertEqual(self.paste(" " * 12 + "x"), [])
         self.assertEqual(self.repl.current_line, " " * 12 + "x")
 
+    def test_opt_in_dedents_top_level_paste(self):
+        self.repl.config.curtsies_dedent_pasted_code = True
+        with captured_output():
+            self.paste("    if True:\n        result = 4\n    marker = result + 1\n")
+        self.assertEqual(self.repl.interp.locals.get("marker"), 5)
+
+    def test_opt_in_leaves_indentation_inside_a_block(self):
+        self.repl.config.curtsies_dedent_pasted_code = True
+        with captured_output():
+            self.paste("if True:\n")
+            self.paste("    result = 4\n\n")
+        self.assertEqual(self.repl.interp.locals.get("result"), 4)
+
+    def test_opt_in_keeps_multiline_string_content(self):
+        self.repl.config.curtsies_dedent_pasted_code = True
+        with captured_output():
+            self.paste('    value = """one\n    two\n    """\n')
+        self.assertEqual(self.repl.interp.locals.get("value"), "one\n    two\n    ")
+
+    def test_opt_in_dedents_code_around_unindented_string_content(self):
+        self.repl.config.curtsies_dedent_pasted_code = True
+        examples = (
+            ('"""first\nunindented\n    """', "first\nunindented\n    "),
+            ('f"""first\n{2 + 2}\n    """', "first\n4\n    "),
+        )
+        for literal, expected in examples:
+            with self.subTest(literal=literal), captured_output():
+                self.paste(f"    pasted_value = {literal}\n    paste_marker = 42\n")
+                self.assertEqual(self.repl.interp.locals.pop("paste_marker", None), 42)
+                self.assertEqual(self.repl.interp.locals.pop("pasted_value"), expected)
+
+    def test_paste_preserves_common_indentation_by_default(self):
+        with captured_output():
+            lines = self.paste("    result = 4\n")
+        self.assertEqual(lines, ["    result = 4"])
+        self.assertNotIn("result", self.repl.interp.locals)
+
     def test_space_indented_paste(self):
         self.assertEqual(
             self.paste("for i in (1, 2):\n    x = i\n    y = x\n"),
