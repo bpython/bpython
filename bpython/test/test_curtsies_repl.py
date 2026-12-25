@@ -13,6 +13,7 @@ from importlib import invalidate_caches
 from typing import cast
 from unittest import TestCase, mock
 
+import greenlet
 from curtsies import events, fmtstr
 from curtsies.window import CursorAwareWindow
 
@@ -94,6 +95,44 @@ class TestCurtsiesRepl(TestCase):
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
         self.repl.buffer = ["def foo(x):", "    return 1", ""]
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
+
+    def test_backspace_in_file_prompt(self):
+        bar = self.repl.status_bar
+        answers = []
+        for binding, key in (
+            ("C-h", "<BACKSPACE>"),
+            ("C-h", "<BACKSPACE>"),
+            ("C-h", "<Ctrl-h>"),
+            ("F8", "<F8>"),
+        ):
+            with self.subTest(binding=binding, key=key):
+                bar.config.backspace_key = binding
+                answers.clear()
+                prompt = greenlet.greenlet(
+                    lambda: answers.append(bar.file_prompt("Save: "))
+                )
+                prompt.switch()
+                for event in ("a", "x", key, "b", "<Ctrl-j>"):
+                    self.repl.process_event(event)
+                self.assertEqual(answers, ["ab"])
+
+    def test_file_prompt_controls_take_priority_over_backspace(self):
+        bar = self.repl.status_bar
+        for binding, key, result in (
+            ("C-[", "<ESC>", False),
+            ("C-j", "<Ctrl-j>", "a"),
+        ):
+            with self.subTest(binding=binding):
+                bar.config.backspace_key = binding
+                answers = []
+                prompt = greenlet.greenlet(
+                    lambda: answers.append(bar.file_prompt("Save: "))
+                )
+                prompt.switch()
+                for event in ("a", key):
+                    self.repl.process_event(event)
+                self.assertEqual(answers, [result])
+                self.assertFalse(bar.in_prompt)
 
     def test_external_communication(self):
         with mock.patch.object(self.repl, "focus_on_subprocess", return_value=0):
