@@ -591,10 +591,7 @@ class BaseRepl(Repl):
         """Schedule a ScheduledRefreshRequestEvent for when.
 
         Such a event should interrupt if blocked waiting for keyboard input"""
-        if self.reevaluating or self.paste_mode:
-            self.fake_refresh_requested = True
-        else:
-            self._schedule_refresh(when=when)
+        self._schedule_refresh(when=when)
 
     def __enter__(self) -> Self:
         self.orig_stdout = sys.stdout
@@ -714,12 +711,14 @@ class BaseRepl(Repl):
                             self.stdin.process_event(ee)
                         else:
                             self.process_event(ee)
+                        self.process_fake_refreshes()
                 else:
                     simple_events = just_simple_events(e.events)
                     source = preprocess("".join(simple_events), self.interp.compile)
                     for ee in source:
                         if self.stdin.has_focus:
                             self.stdin.process_event(ee)
+                            self.process_fake_refreshes()
                         else:
                             self.process_simple_keypress(ee)
 
@@ -1107,13 +1106,17 @@ class BaseRepl(Repl):
         )
         self._set_cursor_offset(len(self.current_line), reset_rl_history=False)
 
+    def process_fake_refreshes(self) -> None:
+        """Resume code that paused for a refresh while pasting or reevaluating"""
+        while self.fake_refresh_requested:
+            self.fake_refresh_requested = False
+            self.process_event(bpythonevents.RefreshRequestEvent())
+
     def process_simple_keypress(self, e: str) -> None:
         # '\n' needed for pastes
         if e in ("<Ctrl-j>", "<Ctrl-m>", "<PADENTER>", "\n", "\r"):
             self.on_enter()
-            while self.fake_refresh_requested:
-                self.fake_refresh_requested = False
-                self.process_event(bpythonevents.RefreshRequestEvent())
+            self.process_fake_refreshes()
         elif isinstance(e, events.Event):
             pass  # ignore events
         elif e == "<SPACE>":
@@ -2048,9 +2051,7 @@ class BaseRepl(Repl):
         for line in old_logical_lines:
             self._current_line = line
             self.on_enter(new_code=new_code)
-            while self.fake_refresh_requested:
-                self.fake_refresh_requested = False
-                self.process_event(bpythonevents.RefreshRequestEvent())
+            self.process_fake_refreshes()
         sys.stdin = self.stdin
         self.reevaluating = False
 
