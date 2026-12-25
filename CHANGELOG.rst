@@ -18,6 +18,8 @@ Fixes:
 * #1057: Preserve the indentation of pasted code
 * #382: Keep blank lines in pasted code from ending a block before its
   except, else, elif or finally clause
+* Fix forward incremental history search skipping entries when the current
+  entry is included in the search
 
 Changes to dependencies:
 
