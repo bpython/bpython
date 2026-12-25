@@ -158,6 +158,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "tab_length": 4,
         "unicode_box": True,
         "brackets_completion": False,
+        "edit_mode": "emacs",
     },
     "keyboard": {
         "backspace": "C-h",
@@ -356,6 +357,8 @@ class Config:
             else ("|", "|", "-", "-", "+", "+", "+", "+")
         )
         self.brackets_completion = config.getboolean("general", "brackets_completion")
+        edit_mode = config.get("general", "edit_mode").strip().lower()
+        self.edit_mode = edit_mode if edit_mode in ("emacs", "vi") else "emacs"
 
 
 def load_theme(

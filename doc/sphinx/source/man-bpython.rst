@@ -59,6 +59,8 @@ The following options are supported by all frontends:
 -V, --version          Print :program:`bpython`'s version and exit.
 -l <level>, --log-level=<level>   Set logging level
 -L <file>, --log-output=<file>    Set log output file
+--edit-mode=<mode>                Line editing mode: emacs (default) or vi.
+--vi                              Use vi line editing mode.
 
 In addition to the above options, :program:`bpython` also supports the following
 options:
