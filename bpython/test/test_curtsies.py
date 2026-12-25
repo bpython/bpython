@@ -4,6 +4,7 @@ from collections import namedtuple
 import curtsies.events
 
 from bpython.curtsies import combined_events
+from bpython.curtsiesfrontend.events import RefreshRequestEvent
 
 ScheduledEvent = namedtuple("ScheduledEvent", ["when", "event"])
 
@@ -56,6 +57,23 @@ class TestCurtsiesPasteDetection(unittest.TestCase):
         cb = combined_events(eg, paste_threshold=4)
         self.assertEqual(next(cb), "a")
         self.assertEqual(next(cb), "b")
+        self.assertEqual(next(cb), "c")
+        self.assertEqual(next(cb), None)
+
+    def test_event_caused_by_key_comes_before_next_key(self):
+        """Code paused for a refresh must be resumed first (#748)"""
+        eg = EventGenerator(["a", "b"])
+        cb = combined_events(eg, paste_threshold=3)
+        self.assertEqual(next(cb), "a")
+        refresh = RefreshRequestEvent()
+        eg.schedule_event(refresh, 0)
+        self.assertIs(next(cb), refresh)
+        # "c" is read ahead, but must also wait for what "b" causes
+        eg.schedule_event("c", 0)
+        self.assertEqual(next(cb), "b")
+        refresh = RefreshRequestEvent()
+        eg.schedule_event(refresh, 0)
+        self.assertIs(next(cb), refresh)
         self.assertEqual(next(cb), "c")
         self.assertEqual(next(cb), None)
 

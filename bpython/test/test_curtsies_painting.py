@@ -374,6 +374,20 @@ class TestCurtsiesRewindRedraw(HigherLevelCurtsiesPaintingTest):
         screen = [">>> "]
         self.assert_paint_ignoring_formatting(screen, (0, 4))
 
+    def test_rewind_interactive_help(self):
+        with self.repl:
+            self.repl.initialize_interp()
+            self.enter("help()")
+            for key in "quit\n":
+                self.repl.process_event(key)
+            self.send_refreshes()
+            self.repl.current_line = "1 + 1"
+            self.repl.on_enter(new_code=False)
+            self.send_refreshes()
+            self.undo()
+        self.assertFalse(self.repl.stdin.has_focus)
+        self.assertEqual(self.repl.history, ["help()"])
+
     def test_prompt_undo_after_block_with_output(self):
         self.repl.height = 10
         undo_requests = []

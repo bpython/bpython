@@ -35,7 +35,7 @@ import textwrap
 import time
 import traceback
 from abc import abstractmethod
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from itertools import takewhile
 from pathlib import Path
@@ -900,7 +900,7 @@ class Repl(metaclass=abc.ABCMeta):
         except OSError as e:
             self.interact.notify(f"Error writing file '{path}': {e!s}")
         else:
-            self.interact.notify("Saved to {path}.")
+            self.interact.notify(f"Saved to {path}.")
 
     def copy2clipboard(self) -> None:
         """Copy current content to clipboard."""
@@ -1160,6 +1160,10 @@ class Repl(metaclass=abc.ABCMeta):
         """This is used as the exception callback for the Interpreter instance.
         It prevents autoindentation from occurring after a traceback."""
 
+    def run_external_editor(self, args: Sequence[str]) -> int:
+        """Runs an editor and returns its exit code"""
+        return subprocess.call(args)
+
     def send_to_external_editor(self, text: str) -> str:
         """Returns modified text from an editor, or the original text if editor
         exited with non-zero"""
@@ -1171,7 +1175,7 @@ class Repl(metaclass=abc.ABCMeta):
             temp.flush()
 
             args = editor_args + [temp.name]
-            if subprocess.call(args) == 0:
+            if self.run_external_editor(args) == 0:
                 with open(temp.name) as f:
                     return f.read()
             else:
@@ -1179,8 +1183,8 @@ class Repl(metaclass=abc.ABCMeta):
 
     def open_in_external_editor(self, filename: str | Path) -> bool:
         editor_args = shlex.split(self.config.editor)
-        args = editor_args + [filename]
-        return subprocess.call(args) == 0
+        args = editor_args + [str(filename)]
+        return self.run_external_editor(args) == 0
 
     def edit_config(self) -> bool | None:
         if self.config.config_path is None:

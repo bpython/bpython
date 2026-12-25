@@ -26,8 +26,8 @@
 # History file (default: ~/.pythonhist):
 # hist_file = ~/.pythonhist
 
-# Number of lines to store in history (set to 0 to disable) (default: 100):
-# hist_length = 100
+# Number of lines to store in history (set to 0 to disable) (default: 1000):
+# hist_length = 1000
 
 # Soft tab size (default: 4, see pep-8):
 # tab_length = 4

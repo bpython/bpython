@@ -235,28 +235,34 @@ def _combined_events(
     """Combines consecutive keypress events into paste events."""
     timeout = yield "nonsense_event"  # so send can be used immediately
     queue: collections.deque[str] = collections.deque()
+    read_ahead: collections.deque[str] = collections.deque()
     while True:
-        e = event_provider.send(timeout)
+        # Check for events before every key: the previous one may have run code
+        # that is paused for a refresh.
+        e = event_provider.send(0 if queue or read_ahead else timeout)
         if isinstance(e, curtsies.events.Event):
             timeout = yield e
             continue
-        elif e is None:
+        elif e is not None:
+            read_ahead.append(e)
+        if queue:
+            timeout = yield queue.popleft()
+            continue
+        elif not read_ahead:
             timeout = yield None
             continue
-        else:
-            queue.append(e)
         e = event_provider.send(0)
         while not (e is None or isinstance(e, curtsies.events.Event)):
-            queue.append(e)
+            read_ahead.append(e)
             e = event_provider.send(0)
-        if len(queue) >= paste_threshold:
+        if len(read_ahead) >= paste_threshold:
             paste = curtsies.events.PasteEvent()
-            paste.events.extend(queue)
-            queue.clear()
+            paste.events.extend(read_ahead)
+            read_ahead.clear()
             timeout = yield paste
         else:
-            while len(queue):
-                timeout = yield queue.popleft()
+            queue, read_ahead = read_ahead, queue
+            timeout = yield queue.popleft()
 
 
 def combined_events(

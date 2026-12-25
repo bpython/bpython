@@ -11,15 +11,20 @@ New features:
 
 
 Fixes:
-* #824: Honor the configured backspace key in file prompts and reset the
-  cursor between prompts
+* #382: Keep blank lines in pasted code from ending a block before its
+  except, else, elif or finally clause
 * #747: Do not crash when printing text that the terminal encoding cannot
   represent
+* #748: Do not crash when keys are typed while code is running
+* #822: Do not crash when undoing after using the interactive help
+* #824: Honor the configured backspace key in file prompts and reset the
+  cursor between prompts
 * #900, #985: Do not crash when output without a trailing newline contains
   control characters
 * #1057: Preserve the indentation of pasted code
-* #382: Keep blank lines in pasted code from ending a block before its
-  except, else, elif or finally clause
+* #827: Do not send input to the external editor when the terminal is resized
+* Fix forward incremental history search skipping entries when the current
+  entry is included in the search
 
 Changes to dependencies:
 

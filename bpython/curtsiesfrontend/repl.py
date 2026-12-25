@@ -591,10 +591,7 @@ class BaseRepl(Repl):
         """Schedule a ScheduledRefreshRequestEvent for when.
 
         Such a event should interrupt if blocked waiting for keyboard input"""
-        if self.reevaluating or self.paste_mode:
-            self.fake_refresh_requested = True
-        else:
-            self._schedule_refresh(when=when)
+        self._schedule_refresh(when=when)
 
     def __enter__(self) -> Self:
         self.orig_stdout = sys.stdout
@@ -714,12 +711,14 @@ class BaseRepl(Repl):
                             self.stdin.process_event(ee)
                         else:
                             self.process_event(ee)
+                        self.process_fake_refreshes()
                 else:
                     simple_events = just_simple_events(e.events)
                     source = preprocess("".join(simple_events), self.interp.compile)
                     for ee in source:
                         if self.stdin.has_focus:
                             self.stdin.process_event(ee)
+                            self.process_fake_refreshes()
                         else:
                             self.process_simple_keypress(ee)
 
@@ -1107,13 +1106,17 @@ class BaseRepl(Repl):
         )
         self._set_cursor_offset(len(self.current_line), reset_rl_history=False)
 
+    def process_fake_refreshes(self) -> None:
+        """Resume code that paused for a refresh while pasting or reevaluating"""
+        while self.fake_refresh_requested:
+            self.fake_refresh_requested = False
+            self.process_event(bpythonevents.RefreshRequestEvent())
+
     def process_simple_keypress(self, e: str) -> None:
         # '\n' needed for pastes
         if e in ("<Ctrl-j>", "<Ctrl-m>", "<PADENTER>", "\n", "\r"):
             self.on_enter()
-            while self.fake_refresh_requested:
-                self.fake_refresh_requested = False
-                self.process_event(bpythonevents.RefreshRequestEvent())
+            self.process_fake_refreshes()
         elif isinstance(e, events.Event):
             pass  # ignore events
         elif e == "<SPACE>":
@@ -2048,9 +2051,7 @@ class BaseRepl(Repl):
         for line in old_logical_lines:
             self._current_line = line
             self.on_enter(new_code=new_code)
-            while self.fake_refresh_requested:
-                self.fake_refresh_requested = False
-                self.process_event(bpythonevents.RefreshRequestEvent())
+            self.process_fake_refreshes()
         sys.stdin = self.stdin
         self.reevaluating = False
 
@@ -2104,10 +2105,15 @@ class BaseRepl(Repl):
         )
         return s
 
-    def focus_on_subprocess(self, args: Sequence[str]) -> None:
+    def run_external_editor(self, args: Sequence[str]) -> int:
+        return self.focus_on_subprocess(args)
+
+    def focus_on_subprocess(self, args: Sequence[str]) -> int:
+        """Runs a program that uses the terminal and returns its exit code"""
         prev_sigwinch_handler = signal.getsignal(signal.SIGWINCH)
         try:
-            signal.signal(signal.SIGWINCH, self.orig_sigwinch_handler)
+            if is_main_thread():
+                signal.signal(signal.SIGWINCH, self.orig_sigwinch_handler)
             assert self.orig_tcattrs is not None
             with Termmode(self.orig_stdin, self.orig_tcattrs):
                 terminal = self.window.t
@@ -2122,11 +2128,16 @@ class BaseRepl(Repl):
                         stderr=sys.__stderr__,
                         stdout=sys.__stdout__,
                     )
-                    p.wait()
+                    returncode = p.wait()
                     sys.__stdout__.write(terminal.restore)
                     sys.__stdout__.flush()
+            return returncode
         finally:
-            signal.signal(signal.SIGWINCH, prev_sigwinch_handler)
+            if is_main_thread():
+                signal.signal(signal.SIGWINCH, prev_sigwinch_handler)
+                if self.get_term_hw() != (self.height, self.width):
+                    # the terminal was resized while the program was running
+                    self.sigwinch_handler(signal.SIGWINCH, None)
 
     def pager(self, text: str, title: str = "") -> None:
         """Runs an external pager on text"""

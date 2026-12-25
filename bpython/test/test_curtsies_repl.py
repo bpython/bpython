@@ -1,8 +1,10 @@
 import code
 import io
 import os
+import signal
 import sys
 import tempfile
+import time
 import unittest
 import warnings
 from contextlib import contextmanager
@@ -42,6 +44,44 @@ class TestCurtsiesRepl(TestCase):
     def cfwp(self, source):
         return interpreter.code_finished_will_parse(source, self.repl.interp.compile)
 
+    def test_attribute_completion_stops_after_opening_parenthesis(self):
+        for prefix in ("", "str("):
+            with self.subTest(prefix=prefix):
+                repl = create_repl()
+                repl.interp.locals["time"] = time
+                for character in prefix + "time.time":
+                    repl.process_event(character)
+                self.assertIn("time.time_ns", repl.matches_iter.matches)
+
+                repl.process_event("(")
+
+                self.assertEqual(repl.matches_iter.matches, [])
+                self.assertIsNotNone(repl.funcprops)
+                self.assertEqual(repl.funcprops.func, "time.time")
+                self.assertTrue(repl.list_win_visible)
+
+    def test_nested_method_call_keeps_parameter_completion(self):
+        class Target:
+            def method(self, scale=None):
+                return scale
+
+        self.repl.interp.locals["obj"] = Target()
+        for character in "result = str(obj.method(":
+            self.repl.process_event(character)
+
+        self.assertIn("scale=", self.repl.matches_iter.matches)
+        self.assertIsNotNone(self.repl.funcprops)
+        self.assertEqual(self.repl.funcprops.func, "obj.method")
+
+        self.repl.process_event("s")
+        self.repl.process_event("c")
+        self.repl.on_tab()
+        self.assertEqual(self.repl.current_line, "result = str(obj.method(scale=")
+        for character in "3))":
+            self.repl.process_event(character)
+        self.repl.on_enter()
+        self.assertEqual(self.repl.interp.locals["result"], "3")
+
     def test_code_finished_will_parse(self):
         self.repl.buffer = ["1 + 1"]
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
@@ -76,9 +116,28 @@ class TestCurtsiesRepl(TestCase):
                     self.repl.process_event(event)
                 self.assertEqual(answers, ["ab"])
 
+    def test_file_prompt_controls_take_priority_over_backspace(self):
+        bar = self.repl.status_bar
+        for binding, key, result in (
+            ("C-[", "<ESC>", False),
+            ("C-j", "<Ctrl-j>", "a"),
+        ):
+            with self.subTest(binding=binding):
+                bar.config.backspace_key = binding
+                answers = []
+                prompt = greenlet.greenlet(
+                    lambda: answers.append(bar.file_prompt("Save: "))
+                )
+                prompt.switch()
+                for event in ("a", key):
+                    self.repl.process_event(event)
+                self.assertEqual(answers, [result])
+                self.assertFalse(bar.in_prompt)
+
     def test_external_communication(self):
-        self.repl.send_current_block_to_external_editor()
-        self.repl.send_session_to_external_editor()
+        with mock.patch.object(self.repl, "focus_on_subprocess", return_value=0):
+            self.repl.send_current_block_to_external_editor()
+            self.repl.send_session_to_external_editor()
 
     @unittest.skipUnless(
         all(map(config.can_encode, "å∂ßƒ")), "Charset can not encode characters"
@@ -88,7 +147,10 @@ class TestCurtsiesRepl(TestCase):
             self.repl.display_lines.append('>>> "åß∂ƒ"')
             self.repl.history.append('"åß∂ƒ"')
             self.repl.all_logical_lines.append(('"åß∂ƒ"', LineType.INPUT))
-            self.repl.send_session_to_external_editor()
+            with mock.patch.object(
+                self.repl, "focus_on_subprocess", return_value=0
+            ):
+                self.repl.send_session_to_external_editor()
 
     def test_get_last_word(self):
         self.repl.rl_history.entries = ["1", "2 3", "4 5 6"]
@@ -120,6 +182,90 @@ class TestCurtsiesRepl(TestCase):
 
 def mock_next(obj, return_value):
     obj.__next__.return_value = return_value
+
+
+class TestExternalEditor(TestCase):
+    def setUp(self):
+        self.repl = create_repl()
+        self.repl.scroll_offset = 5
+        self.repl.get_term_hw = mock.Mock(return_value=(20, 50))
+        self.repl.get_cursor_vertical_diff = mock.Mock(return_value=1)
+        self.returncode = 0
+        self.resize = False
+
+        self.orig_handler = mock.Mock()
+        self.repl.orig_sigwinch_handler = self.orig_handler
+        previous = signal.signal(signal.SIGWINCH, self.repl.sigwinch_handler)
+        self.addCleanup(signal.signal, signal.SIGWINCH, previous)
+
+        self.repl.orig_stdin = None
+        self.repl.orig_tcattrs = []
+        self.repl.window = mock.MagicMock()
+        self.repl.window.t.configure_mock(save="", restore="")
+        self.repl.window.t.move.return_value = ""
+
+        patcher = mock.patch.object(curtsiesrepl, "Termmode")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(curtsiesrepl.subprocess, "Popen")
+        self.popen = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.popen.return_value.wait.side_effect = self.run_editor
+
+    def run_editor(self):
+        if self.resize:
+            self.repl.get_term_hw.return_value = (30, 90)
+            os.kill(os.getpid(), signal.SIGWINCH)
+        # The editor would receive the answer to the query as input
+        self.repl.get_cursor_vertical_diff.assert_not_called()
+        return self.returncode
+
+    def assert_resized_once(self):
+        self.orig_handler.assert_called_once()
+        self.repl.get_cursor_vertical_diff.assert_called_once_with()
+        self.assertEqual((self.repl.height, self.repl.width), (30, 90))
+        self.assertEqual(self.repl.scroll_offset, 4)
+        self.assertEqual(
+            signal.getsignal(signal.SIGWINCH), self.repl.sigwinch_handler
+        )
+
+    def test_resize_while_editing_session(self):
+        self.resize = True
+        self.repl.send_session_to_external_editor()
+        self.assert_resized_once()
+
+    def test_resize_while_editing_current_block(self):
+        self.resize = True
+        self.repl.send_current_block_to_external_editor()
+        self.assert_resized_once()
+
+    def test_resize_while_editing_file(self):
+        self.resize = True
+        self.assertTrue(self.repl.open_in_external_editor("config"))
+        self.assert_resized_once()
+
+    def test_no_resize(self):
+        self.repl.send_session_to_external_editor()
+        self.repl.get_cursor_vertical_diff.assert_not_called()
+
+    def test_editor_fails(self):
+        self.returncode = 1
+        self.assertFalse(self.repl.open_in_external_editor("config"))
+
+    def test_editor_not_found(self):
+        self.popen.side_effect = FileNotFoundError
+        with self.assertRaises(FileNotFoundError):
+            self.repl.open_in_external_editor("config")
+        self.assertEqual(
+            signal.getsignal(signal.SIGWINCH), self.repl.sigwinch_handler
+        )
+
+    def test_outside_main_thread(self):
+        with mock.patch.object(
+            curtsiesrepl, "is_main_thread", return_value=False
+        ), mock.patch.object(curtsiesrepl.signal, "signal") as set_handler:
+            self.assertTrue(self.repl.open_in_external_editor("config"))
+        set_handler.assert_not_called()
 
 
 class TestCurtsiesReplTab(TestCase):
@@ -605,6 +751,50 @@ class TestCurtsiesPasteEvents(TestCase):
             self.paste("for i in (1, 2):\n\tx = i\n\ty = x\n"),
             ["for i in (1, 2):", "    x = i", "    y = x"],
         )
+
+    def type_while_running(self, source, keys):
+        """Run source and process keys that were typed before it finished"""
+        self.repl.interp.locals["seen"] = []
+        self.repl.current_line = source
+        p = events.PasteEvent()
+        p.events = ["<Ctrl-m>"] + keys
+        with self.repl:
+            self.repl.process_event(p)
+        self.assertFalse(self.repl.coderunner.running)
+        return self.repl.interp.locals["seen"]
+
+    def test_keys_typed_while_code_prints(self):
+        """Printing code must finish before the next key is handled (#748)"""
+        seen = self.type_while_running(
+            "print(1); print(2); seen.append(3)", ["<UP>", "<Ctrl-m>", "x"]
+        )
+        self.assertEqual(seen, [3, 3])
+        self.assertEqual(self.repl.current_line, "x")
+
+    def test_keys_typed_before_code_reads_input(self):
+        seen = self.type_while_running(
+            "print(1); seen.append(input()); print(2); seen.append(3)",
+            ["b", "<LEFT>", "a", "<Ctrl-m>", "x"],
+        )
+        self.assertEqual(seen, ["ab", 3])
+        self.assertEqual(self.repl.current_line, "x")
+
+    def test_plain_keys_typed_before_code_reads_input(self):
+        """Without special keys the event is handled as a real paste"""
+        seen = self.type_while_running(
+            "print(1); seen.append(input()); print(2); seen.append(3)",
+            ["a", "b", "<Ctrl-m>", "x"],
+        )
+        self.assertEqual(seen, ["ab", 3])
+        self.assertEqual(self.repl.current_line, "x")
+
+    def test_status_message_between_typed_keys(self):
+        """A message needs a refresh, but there is no code to resume"""
+        seen = self.type_while_running(
+            "print(1); seen.append(2)", ["<Ctrl-g>", "x"]
+        )
+        self.assertEqual(seen, [2])
+        self.assertEqual(self.repl.current_line, "x")
 
 
 if __name__ == "__main__":
