@@ -19,6 +19,7 @@ Fixes:
 * #822: Do not crash when undoing after using the interactive help
 * #900, #985: Do not crash when output without a trailing newline contains
   control characters
+* #1037: Avoid reentrant cursor queries when resizing during terminal output
 * #1057: Preserve the indentation of pasted code
 * #827: Do not send input to the external editor when the terminal is resized
 * Fix forward incremental history search skipping entries when the current

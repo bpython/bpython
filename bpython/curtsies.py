@@ -123,13 +123,22 @@ class FullCurtsiesRepl(BaseRepl):
                 about_to_exit=True,
                 user_quit=isinstance(err, SystemExitFromCodeRunner),
             )
-            scrolled = self.window.render_to_terminal(array, cursor_pos)
-            self.scroll_offset += scrolled
+            self._render(array, cursor_pos)
             raise
         else:
             array, cursor_pos = self.paint()
+            self._render(array, cursor_pos)
+
+    def _render(self, array: curtsies.FSArray, cursor_pos: tuple[int, int]) -> None:
+        self._render_depth += 1
+        try:
             scrolled = self.window.render_to_terminal(array, cursor_pos)
             self.scroll_offset += scrolled
+        finally:
+            self._render_depth -= 1
+
+        if not self._render_depth and self._resize_pending:
+            self._handle_resize()
 
     def mainloop(
         self,
