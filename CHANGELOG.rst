@@ -20,6 +20,7 @@ Fixes:
 * #900, #985: Do not crash when output without a trailing newline contains
   control characters
 * #1057: Preserve the indentation of pasted code
+* #827: Do not send input to the external editor when the terminal is resized
 * Fix forward incremental history search skipping entries when the current
   entry is included in the search
 

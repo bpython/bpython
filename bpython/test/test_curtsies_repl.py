@@ -1,6 +1,7 @@
 import code
 import io
 import os
+import signal
 import sys
 import tempfile
 import time
@@ -95,8 +96,9 @@ class TestCurtsiesRepl(TestCase):
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
 
     def test_external_communication(self):
-        self.repl.send_current_block_to_external_editor()
-        self.repl.send_session_to_external_editor()
+        with mock.patch.object(self.repl, "focus_on_subprocess", return_value=0):
+            self.repl.send_current_block_to_external_editor()
+            self.repl.send_session_to_external_editor()
 
     @unittest.skipUnless(
         all(map(config.can_encode, "å∂ßƒ")), "Charset can not encode characters"
@@ -106,7 +108,10 @@ class TestCurtsiesRepl(TestCase):
             self.repl.display_lines.append('>>> "åß∂ƒ"')
             self.repl.history.append('"åß∂ƒ"')
             self.repl.all_logical_lines.append(('"åß∂ƒ"', LineType.INPUT))
-            self.repl.send_session_to_external_editor()
+            with mock.patch.object(
+                self.repl, "focus_on_subprocess", return_value=0
+            ):
+                self.repl.send_session_to_external_editor()
 
     def test_get_last_word(self):
         self.repl.rl_history.entries = ["1", "2 3", "4 5 6"]
@@ -138,6 +143,90 @@ class TestCurtsiesRepl(TestCase):
 
 def mock_next(obj, return_value):
     obj.__next__.return_value = return_value
+
+
+class TestExternalEditor(TestCase):
+    def setUp(self):
+        self.repl = create_repl()
+        self.repl.scroll_offset = 5
+        self.repl.get_term_hw = mock.Mock(return_value=(20, 50))
+        self.repl.get_cursor_vertical_diff = mock.Mock(return_value=1)
+        self.returncode = 0
+        self.resize = False
+
+        self.orig_handler = mock.Mock()
+        self.repl.orig_sigwinch_handler = self.orig_handler
+        previous = signal.signal(signal.SIGWINCH, self.repl.sigwinch_handler)
+        self.addCleanup(signal.signal, signal.SIGWINCH, previous)
+
+        self.repl.orig_stdin = None
+        self.repl.orig_tcattrs = []
+        self.repl.window = mock.MagicMock()
+        self.repl.window.t.configure_mock(save="", restore="")
+        self.repl.window.t.move.return_value = ""
+
+        patcher = mock.patch.object(curtsiesrepl, "Termmode")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(curtsiesrepl.subprocess, "Popen")
+        self.popen = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.popen.return_value.wait.side_effect = self.run_editor
+
+    def run_editor(self):
+        if self.resize:
+            self.repl.get_term_hw.return_value = (30, 90)
+            os.kill(os.getpid(), signal.SIGWINCH)
+        # The editor would receive the answer to the query as input
+        self.repl.get_cursor_vertical_diff.assert_not_called()
+        return self.returncode
+
+    def assert_resized_once(self):
+        self.orig_handler.assert_called_once()
+        self.repl.get_cursor_vertical_diff.assert_called_once_with()
+        self.assertEqual((self.repl.height, self.repl.width), (30, 90))
+        self.assertEqual(self.repl.scroll_offset, 4)
+        self.assertEqual(
+            signal.getsignal(signal.SIGWINCH), self.repl.sigwinch_handler
+        )
+
+    def test_resize_while_editing_session(self):
+        self.resize = True
+        self.repl.send_session_to_external_editor()
+        self.assert_resized_once()
+
+    def test_resize_while_editing_current_block(self):
+        self.resize = True
+        self.repl.send_current_block_to_external_editor()
+        self.assert_resized_once()
+
+    def test_resize_while_editing_file(self):
+        self.resize = True
+        self.assertTrue(self.repl.open_in_external_editor("config"))
+        self.assert_resized_once()
+
+    def test_no_resize(self):
+        self.repl.send_session_to_external_editor()
+        self.repl.get_cursor_vertical_diff.assert_not_called()
+
+    def test_editor_fails(self):
+        self.returncode = 1
+        self.assertFalse(self.repl.open_in_external_editor("config"))
+
+    def test_editor_not_found(self):
+        self.popen.side_effect = FileNotFoundError
+        with self.assertRaises(FileNotFoundError):
+            self.repl.open_in_external_editor("config")
+        self.assertEqual(
+            signal.getsignal(signal.SIGWINCH), self.repl.sigwinch_handler
+        )
+
+    def test_outside_main_thread(self):
+        with mock.patch.object(
+            curtsiesrepl, "is_main_thread", return_value=False
+        ), mock.patch.object(curtsiesrepl.signal, "signal") as set_handler:
+            self.assertTrue(self.repl.open_in_external_editor("config"))
+        set_handler.assert_not_called()
 
 
 class TestCurtsiesReplTab(TestCase):

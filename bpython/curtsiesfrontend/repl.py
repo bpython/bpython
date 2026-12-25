@@ -2105,10 +2105,15 @@ class BaseRepl(Repl):
         )
         return s
 
-    def focus_on_subprocess(self, args: Sequence[str]) -> None:
+    def run_external_editor(self, args: Sequence[str]) -> int:
+        return self.focus_on_subprocess(args)
+
+    def focus_on_subprocess(self, args: Sequence[str]) -> int:
+        """Runs a program that uses the terminal and returns its exit code"""
         prev_sigwinch_handler = signal.getsignal(signal.SIGWINCH)
         try:
-            signal.signal(signal.SIGWINCH, self.orig_sigwinch_handler)
+            if is_main_thread():
+                signal.signal(signal.SIGWINCH, self.orig_sigwinch_handler)
             assert self.orig_tcattrs is not None
             with Termmode(self.orig_stdin, self.orig_tcattrs):
                 terminal = self.window.t
@@ -2123,11 +2128,16 @@ class BaseRepl(Repl):
                         stderr=sys.__stderr__,
                         stdout=sys.__stdout__,
                     )
-                    p.wait()
+                    returncode = p.wait()
                     sys.__stdout__.write(terminal.restore)
                     sys.__stdout__.flush()
+            return returncode
         finally:
-            signal.signal(signal.SIGWINCH, prev_sigwinch_handler)
+            if is_main_thread():
+                signal.signal(signal.SIGWINCH, prev_sigwinch_handler)
+                if self.get_term_hw() != (self.height, self.width):
+                    # the terminal was resized while the program was running
+                    self.sigwinch_handler(signal.SIGWINCH, None)
 
     def pager(self, text: str, title: str = "") -> None:
         """Runs an external pager on text"""
