@@ -75,7 +75,7 @@ History file (default: ``~/.pythonhist``).
 
 hist_length
 ^^^^^^^^^^^
-Number of lines to store in history (set to 0 to disable) (default: 100).
+Number of lines to store in history (set to 0 to disable) (default: 1000).
 
 paste_time
 ^^^^^^^^^^
@@ -135,9 +135,9 @@ following helper program can be used to create `gists
       }
 
       try:
-          res = requests.post(gist_url, data=json.dumps(payload), headers=headers)
+          res = requests.post(gist_url, data=json.dumps(data), headers=headers)
           res.raise_for_status()
-          json_res = json.loads(res.read())
+          json_res = res.json()
           return json_res["html_url"]
       except requests.exceptions.HTTPError as err:
           return err
