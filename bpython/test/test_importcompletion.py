@@ -124,6 +124,32 @@ class TestRealComplete(unittest.TestCase):
         )
 
 
+class TestImportableNames(unittest.TestCase):
+    def test_only_names_that_can_appear_in_an_import_are_suggested(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("apple", "apple-tools", "async", "match"):
+                (root / (name + ".py")).touch()
+            package = root / "pkg"
+            package.mkdir()
+            for name in ("__init__", "class", "clazz"):
+                (package / (name + ".py")).touch()
+
+            gatherer = ModuleGatherer([root])
+            while gatherer.find_coroutine():
+                pass
+
+            for statement, expected in (
+                ("import a", {"apple"}),
+                ("import ma", {"match"}),
+                ("from pkg import cl", {"clazz"}),
+            ):
+                with self.subTest(statement=statement):
+                    self.assertEqual(
+                        gatherer.complete(len(statement), statement), expected
+                    )
+
+
 class TestAvoidSymbolicLinks(unittest.TestCase):
     def setUp(self):
         with tempfile.TemporaryDirectory() as import_test_folder:
