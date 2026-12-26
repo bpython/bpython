@@ -54,6 +54,7 @@ from ..pager import get_pager_command
 from ..repl import (
     Repl,
     SourceNotFound,
+    ends_block,
 )
 from . import events as bpythonevents
 from . import replpainter as paint
@@ -1274,13 +1275,7 @@ class BaseRepl(Repl):
         elif (
             line
             and line.count(" ") == len(line)
-            or (
-                line
-                and ":" not in line
-                and line.strip().startswith(
-                    ("return", "pass", "...", "raise", "yield", "break", "continue")
-                )
-            )
+            or (line and ":" not in line and ends_block(line))
         ):
             indent = max(0, indent - self.config.tab_length)
         logger.debug("indent we found was %s", indent)

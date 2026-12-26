@@ -23,6 +23,8 @@ Fixes:
 * #827: Do not send input to the external editor when the terminal is resized
 * Fix forward incremental history search skipping entries when the current
   entry is included in the search
+* Do not dedent after names starting with a keyword like ``pass``, such as
+  ``password``
 
 Changes to dependencies:
 
