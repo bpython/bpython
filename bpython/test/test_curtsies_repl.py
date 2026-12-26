@@ -468,6 +468,16 @@ class TestPredictedIndent(TestCase):
         self.assertEqual(self.repl.predicted_indent("def asdf():"), 4)
         self.assertEqual(self.repl.predicted_indent("def asdf(): return 7"), 0)
 
+    def test_dedent_after_end_of_block(self):
+        for line in ("return", "return 7", "return(7)", "pass  # todo", "..."):
+            with self.subTest(line=line):
+                self.assertEqual(self.repl.predicted_indent(f"        {line}"), 4)
+
+    def test_no_dedent_after_name_starting_with_keyword(self):
+        for line in ("password = 1", "return_value = 1", "breakpoint()"):
+            with self.subTest(line=line):
+                self.assertEqual(self.repl.predicted_indent(f"        {line}"), 8)
+
     @unittest.skip("This would be interesting")
     def test_complex(self):
         self.assertEqual(self.repl.predicted_indent("[a, "), 1)

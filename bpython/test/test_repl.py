@@ -532,5 +532,17 @@ class TestRepl(unittest.TestCase):
             self.assertEqual(self.repl.matches_iter.matches, ["apple2=", "apple="])
 
 
+class TestNextIndentation(TestCase):
+    def test_dedent_after_end_of_block(self):
+        for line in ("return", "return 7", "return(7)", "pass  # todo", "..."):
+            with self.subTest(line=line):
+                self.assertEqual(repl.next_indentation(f"        {line}", 4), 1)
+
+    def test_no_dedent_after_name_starting_with_keyword(self):
+        for line in ("password = 1", "return_value = 1", "breakpoint()"):
+            with self.subTest(line=line):
+                self.assertEqual(repl.next_indentation(f"        {line}", 4), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

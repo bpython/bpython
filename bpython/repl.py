@@ -1223,15 +1223,25 @@ class Repl(metaclass=abc.ABCMeta):
         return None
 
 
+# statements which usually end a block, but not names starting with one of the
+# keywords, e.g. password
+_block_end_re = LazyReCompile(
+    r"\s*(?:(?:return|pass|raise|yield|break|continue)\b|\.\.\.)"
+)
+
+
+def ends_block(line: str) -> bool:
+    """Return whether the line following the given line should be dedented."""
+    return _block_end_re.match(line) is not None
+
+
 def next_indentation(line: str, tab_length: int) -> int:
     """Given a code line, return the indentation of the next line."""
     line = line.expandtabs(tab_length)
     indentation: int = (len(line) - len(line.lstrip(" "))) // tab_length
     if line.rstrip().endswith(":"):
         indentation += 1
-    elif indentation >= 1 and line.lstrip().startswith(
-        ("return", "pass", "...", "raise", "yield", "break", "continue")
-    ):
+    elif indentation >= 1 and ends_block(line):
         indentation -= 1
     return indentation
 
