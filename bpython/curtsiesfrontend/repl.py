@@ -1557,21 +1557,14 @@ class BaseRepl(Repl):
         self.stdin.current_line = "\n"
 
     def number_of_padding_chars_on_current_cursor_line(self) -> int:
-        """To avoid cutting off two-column characters at the end of lines where
-        there's only one column left, curtsies adds a padding char (u' ').
-        It's important to know about these for cursor positioning.
-
-        Should return zero unless there are fullwidth characters."""
-        full_line = self.current_cursor_line_without_suggestion
-        line_with_padding_len = sum(
-            len(line.s)
-            for line in paint.display_linize(
-                self.current_cursor_line_without_suggestion.s, self.width
-            )
-        )
-
-        # the difference in length here is how much padding there is
-        return line_with_padding_len - len(full_line)
+        """Count spaces Curtsies inserts before the cursor to wrap wide characters."""
+        line = self.current_cursor_line_without_suggestion.s
+        if wcswidth(line) >= 0:
+            cursor = len(line) - len(self.current_line) + max(0, self.cursor_offset)
+            # The character under the cursor may itself wrap to the next row.
+            line = line[: cursor + 1]
+        rows = paint.display_linize(line, self.width)
+        return sum(len(row.s) for row in rows) - len(line)
 
     def paint(
         self,

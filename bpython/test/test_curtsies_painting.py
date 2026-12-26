@@ -350,6 +350,21 @@ class TestWidthAwareness(HigherLevelCurtsiesPaintingTest):
         cursor_pos = self.repl.paint()[1]
         self.assertEqual(cursor_pos, (1, 4))
 
+    def test_cursor_before_wrapped_fullwidth_char(self):
+        self.repl.width = 10
+        for char in '"abcd中"':
+            self.send_key(char)
+
+        self.send_key("<LEFT>")
+        self.send_key("<LEFT>")
+        self.assert_paint_ignoring_formatting(['>>> "abcd ', '中"'], (1, 0))
+
+        self.send_key("<LEFT>")
+        self.assert_paint_ignoring_formatting(['>>> "abcd ', '中"'], (0, 8))
+        self.send_key("x")
+        self.assertEqual(self.repl.current_line, '"abcxd中"')
+        self.assert_paint_ignoring_formatting(['>>> "abcxd', '中"'], (0, 9))
+
     @skipIf(
         sys.version_info[:2] >= (3, 11) and sys.version_info[:3] < (3, 11, 1),
         "https://github.com/python/cpython/issues/98744",
