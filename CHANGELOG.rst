@@ -21,6 +21,7 @@ Fixes:
   control characters
 * #1057: Preserve the indentation of pasted code
 * #827: Do not send input to the external editor when the terminal is resized
+* Do not crash when the pager or editor is missing
 * Fix forward incremental history search skipping entries when the current
   entry is included in the search
 

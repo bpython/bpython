@@ -221,6 +221,27 @@ class TestExternalEditor(TestCase):
             signal.getsignal(signal.SIGWINCH), self.repl.sigwinch_handler
         )
 
+    def test_current_block_kept_if_editor_not_found(self):
+        self.popen.side_effect = FileNotFoundError
+        self.repl.current_line = "a = 1"
+        self.repl.send_current_block_to_external_editor()
+        self.assertEqual(self.repl.current_line, "a = 1")
+        self.assertEqual(self.repl.history, [])
+        self.assertIn("Could not run editor", self.repl.status_bar.current_line)
+
+    def test_session_kept_if_editor_not_found(self):
+        self.repl.current_line = "a = 1"
+        self.repl.on_enter()
+        self.popen.side_effect = FileNotFoundError
+        self.repl.send_session_to_external_editor()
+        self.assertEqual(self.repl.history, ["a = 1"])
+        self.assertIn("Could not run editor", self.repl.status_bar.current_line)
+
+    def test_pager_not_found(self):
+        self.popen.side_effect = FileNotFoundError
+        self.repl.pager("text")
+        self.assertIn("Could not run pager", self.repl.status_bar.current_line)
+
     def test_outside_main_thread(self):
         with mock.patch.object(
             curtsiesrepl, "is_main_thread", return_value=False
