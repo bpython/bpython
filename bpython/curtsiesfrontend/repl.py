@@ -1135,7 +1135,11 @@ class BaseRepl(Repl):
         """
         Sends the current code block to external editor to be edited. Usually bound to C-x.
         """
-        text = self.send_to_external_editor(self.get_current_block())
+        try:
+            text = self.send_to_external_editor(self.get_current_block())
+        except OSError as err:
+            self.status_bar.message(f"Could not run editor: {err}")
+            return
         lines = [line for line in text.split("\n")]
         while lines and not lines[-1].split():
             lines.pop()
@@ -1153,7 +1157,11 @@ class BaseRepl(Repl):
         for_editor = EDIT_SESSION_HEADER
         for_editor += self.get_session_formatted_for_file()
 
-        text = self.send_to_external_editor(for_editor)
+        try:
+            text = self.send_to_external_editor(for_editor)
+        except OSError as err:
+            self.status_bar.message(f"Could not run editor: {err}")
+            return
         if text == for_editor:
             self.status_bar.message("Session not reevaluated because it was not edited")
             return
@@ -2147,7 +2155,10 @@ class BaseRepl(Repl):
         with tempfile.NamedTemporaryFile() as tmp:
             tmp.write(text.encode(getpreferredencoding()))
             tmp.flush()
-            self.focus_on_subprocess(command + [tmp.name])
+            try:
+                self.focus_on_subprocess(command + [tmp.name])
+            except OSError as err:
+                self.status_bar.message(f"Could not run pager: {err}")
 
     def show_source(self) -> None:
         try:
