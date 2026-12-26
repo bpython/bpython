@@ -160,7 +160,7 @@ def current_object_attribute(cursor_offset: int, line: str) -> LinePart | None:
 
 
 _current_from_import_from_re = LazyReCompile(
-    r"from +([\w0-9_.]*)(?:\s+import\s+([\w0-9_]+[,]?\s*)+)*"
+    r"from +([\w0-9_.]*)(?:\s+import\s+((?:[\w0-9_]+[,]?\s*)+))*"
 )
 
 
