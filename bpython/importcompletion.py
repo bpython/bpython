@@ -23,6 +23,7 @@
 
 import fnmatch
 import importlib.machinery
+import keyword
 import sys
 import warnings
 from collections.abc import Generator, Iterable, Sequence
@@ -199,6 +200,9 @@ class ModuleGatherer:
                     if name.endswith(suffix):
                         name = name[: -len(suffix)]
                         break
+                if not name.isidentifier() or keyword.iskeyword(name):
+                    # A FileFinder result is not necessarily valid in an import statement.
+                    continue
                 if name == "badsyntax_pep3120":
                     # Workaround for issue #166
                     continue
