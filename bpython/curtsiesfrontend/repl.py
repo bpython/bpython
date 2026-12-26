@@ -1386,7 +1386,8 @@ class BaseRepl(Repl):
 
     def clear_current_block(self, remove_from_history: bool = True) -> None:
         self.display_buffer = []
-        if remove_from_history:
+        if remove_from_history and self.buffer:
+            # Without a buffer, the slices would cover the whole session
             del self.history[-len(self.buffer) :]
             del self.all_logical_lines[-len(self.buffer) :]
         self.buffer = []

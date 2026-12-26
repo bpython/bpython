@@ -113,6 +113,27 @@ class TestCurtsiesRepl(TestCase):
             ):
                 self.repl.send_session_to_external_editor()
 
+    def test_editing_a_line_keeps_the_session(self):
+        for line in ("a = 1", "b = 2"):
+            self.repl.current_line = line
+            self.repl.on_enter()
+        self.repl.current_line = "c = 3"
+        with mock.patch.object(self.repl, "focus_on_subprocess", return_value=0):
+            self.repl.send_current_block_to_external_editor()
+        self.assertEqual(self.repl.history, ["a = 1", "b = 2", "c = 3"])
+        self.assertEqual(
+            self.repl.get_session_formatted_for_file(),
+            "a = 1\nb = 2\nc = 3\n### ",
+        )
+
+    def test_editing_a_block_replaces_only_the_block(self):
+        for line in ("a = 1", "if a:", "    b = 2"):
+            self.repl.current_line = line
+            self.repl.on_enter()
+        with mock.patch.object(self.repl, "focus_on_subprocess", return_value=0):
+            self.repl.send_current_block_to_external_editor()
+        self.assertEqual(self.repl.history, ["a = 1", "if a:", "    b = 2", ""])
+
     def test_get_last_word(self):
         self.repl.rl_history.entries = ["1", "2 3", "4 5 6"]
         self.repl._set_current_line("abcde")
