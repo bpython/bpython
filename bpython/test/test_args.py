@@ -149,6 +149,15 @@ def clean_colors(s):
 
 
 class TestParse(TestCase):
+    def test_quiet(self):
+        with tempfile.NamedTemporaryFile(mode="w") as f:
+            argv = ["--config", f.name]
+            self.assertFalse(args.parse(argv, ignore_stdin=True)[1].quiet)
+            self.assertTrue(args.parse([*argv, "-q"], ignore_stdin=True)[1].quiet)
+            f.write("[general]\nquiet = True\n")
+            f.flush()
+            self.assertTrue(args.parse(argv, ignore_stdin=True)[1].quiet)
+
     def test_version(self):
         with self.assertRaises(SystemExit):
             args.parse(["--version"])

@@ -12,6 +12,9 @@
 # General section tag
 [general]
 
+# Hide the version banner and welcome message, like -q.
+# quiet = False
+
 # Display the autocomplete list as you type (default: True).
 # When this is off, you can hit tab to see the suggestions.
 # auto_display_list = True

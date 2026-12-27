@@ -242,7 +242,9 @@ def parse(
         if key.startswith(("LC", "LANG")) or key == "TERM":
             logger.info("%s: %s", key, value)
 
-    return Config(options.config), options, options.args
+    config = Config(options.config)
+    options.quiet = options.quiet or config.quiet
+    return config, options, options.args
 
 
 def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None:

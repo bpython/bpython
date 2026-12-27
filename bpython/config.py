@@ -152,6 +152,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "pastebin_expiry": "1week",
         "pastebin_helper": "",
         "pastebin_url": "https://bpaste.net",
+        "quiet": False,
         "save_append_py": False,
         "single_undo_time": 1.0,
         "syntax": True,
@@ -313,6 +314,7 @@ class Config:
             AutocompleteModes.from_string(config.get("general", "autocomplete_mode"))
             or default_completion
         )
+        self.quiet = config.getboolean("general", "quiet")
         self.save_append_py = config.getboolean("general", "save_append_py")
 
         self.curtsies_list_above = config.getboolean("curtsies", "list_above")
