@@ -156,6 +156,10 @@ The pastebin url to post to (without a trailing slash). This pastebin has to be
 a pastebin which provides a similar interface to ``bpaste.net``'s JSON
 interface (default: https://bpaste.net).
 
+quiet
+^^^^^
+Hide the version banner and welcome message, like ``-q`` (default: False).
+
 save_append_py
 ^^^^^^^^^^^^^^
 Whether to append ``.py`` to the filename while saving the input to a file.
