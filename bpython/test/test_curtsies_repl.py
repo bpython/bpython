@@ -121,6 +121,25 @@ class TestCurtsiesRepl(TestCase):
         self.repl.get_last_word()
         self.assertEqual(self.repl.current_line, "abcde3")
 
+    def test_forward_incremental_search_restores_draft_after_long_history(self):
+        self.repl.rl_history.entries = (
+            ["needle oldest"]
+            + [f"ordinary {i}" for i in range(100)]
+            + ["needle newest"]
+        )
+        self.repl._set_current_line("unsent draft")
+        self.repl.process_event("<Esc+r>")
+        for character in "needle":
+            self.repl.process_event(character)
+        self.assertEqual(self.repl.current_line, "needle newest")
+        self.repl.process_event("<Esc+r>")
+        self.assertEqual(self.repl.current_line, "needle oldest")
+        self.repl.process_event("<Esc+s>")
+        self.assertEqual(self.repl.current_line, "needle newest")
+        self.repl.process_event("<Esc+s>")
+        self.assertEqual(self.repl.current_line, "unsent draft")
+        self.assertEqual(self.repl.rl_history.index, 0)
+
     def test_last_word(self):
         self.assertEqual(curtsiesrepl._last_word(""), "")
         self.assertEqual(curtsiesrepl._last_word(" "), "")

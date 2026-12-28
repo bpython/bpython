@@ -23,6 +23,7 @@ Fixes:
 * #827: Do not send input to the external editor when the terminal is resized
 * Fix forward incremental history search skipping entries when the current
   entry is included in the search
+* Avoid rebuilding the history list for each entry during forward searches
 
 Changes to dependencies:
 

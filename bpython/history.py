@@ -148,8 +148,8 @@ class History:
     ) -> int:
         add = 0 if include_current else 1
         end = max(0, self.index + (1 - add))
-        for idx in range(end):
-            val = self.entries_by_index[end - 1 - idx]
+        for idx, history_index in enumerate(range(end - 1, -1, -1)):
+            val = self.entries[-history_index] if history_index else self.saved_line
             if val.startswith(search_term):
                 return idx + (0 if include_current else 1)
         return self.index
@@ -159,8 +159,8 @@ class History:
     ) -> int:
         add = 0 if include_current else 1
         end = max(0, self.index + (1 - add))
-        for idx in range(end):
-            val = self.entries_by_index[end - 1 - idx]
+        for idx, history_index in enumerate(range(end - 1, -1, -1)):
+            val = self.entries[-history_index] if history_index else self.saved_line
             if search_term in val:
                 return idx + add
         return self.index

@@ -147,3 +147,46 @@ class TestHistoryForwardIncludeCurrent(unittest.TestCase):
 
     def test_forward_search_default_unchanged(self):
         self.assertEqual(self.history.forward(search=True, target="bet"), "beta")
+
+
+class TestHistoryForwardSearchCost(unittest.TestCase):
+    def test_forward_search_does_not_rebuild_full_history_for_each_entry(self):
+        class CountingEntries(list):
+            def __init__(self, entries):
+                super().__init__(entries)
+                self.reversals = 0
+
+            def __reversed__(self):
+                self.reversals += 1
+                return super().__reversed__()
+
+        for search in (False, True):
+            for include_current in (False, True):
+                for match in (False, True):
+                    with self.subTest(
+                        search=search, include_current=include_current, match=match
+                    ):
+                        latest = "new needle" if search else "needle new"
+                        history = History(
+                            ["oldest"]
+                            + [f"ordinary {i}" for i in range(100)]
+                            + [latest]
+                        )
+                        history.enter("draft")
+                        history.first()
+                        entries = CountingEntries(history.entries)
+                        history.entries = entries
+                        target = "needle" if match else "missing"
+                        self.assertEqual(
+                            history.forward(
+                                search=search,
+                                target=target,
+                                include_current=include_current,
+                            ),
+                            latest if match else "draft",
+                        )
+                        # A scan may take a single snapshot, but must not
+                        # recreate the reversed history for every candidate.
+                        self.assertLessEqual(entries.reversals, 1)
+                        self.assertEqual(history.index, 1 if match else 0)
+                        self.assertEqual(history.saved_line, "draft")
