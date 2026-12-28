@@ -1263,7 +1263,10 @@ class BaseRepl(Repl):
         # or disappear; whenever current line or cursor offset changes,
         # unless this happened via selecting a match
         self.current_match = None
-        self.list_win_visible = bool(self.complete(tab))
+        show_list = self.complete(tab)
+        self.list_win_visible = bool(
+            show_list and (tab or self.config.auto_display_list)
+        )
 
     def predicted_indent(self, line: str) -> int:
         # TODO get rid of this! It's repeated code! Combine with Repl.
