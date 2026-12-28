@@ -11,6 +11,8 @@ New features:
 
 
 Fixes:
+* #74: Honor ``auto_display_list`` in the Curtsies frontend without disabling
+  Tab completion
 * #382: Keep blank lines in pasted code from ending a block before its
   except, else, elif or finally clause
 * #747: Do not crash when printing text that the terminal encoding cannot

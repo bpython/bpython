@@ -81,6 +81,37 @@ class TestCurtsiesRepl(TestCase):
         self.repl.on_enter()
         self.assertEqual(self.repl.interp.locals["result"], "3")
 
+    def test_auto_display_list_disabled_shows_matches_only_on_tab(self):
+        self.repl.config.auto_display_list = False
+        self.repl.interp.locals.update(completion_alpha=1, completion_beta=2)
+        for character in "completion_":
+            self.repl.process_event(character)
+
+        self.assertEqual(
+            self.repl.matches_iter.matches, ["completion_alpha", "completion_beta"]
+        )
+        self.assertFalse(self.repl.list_win_visible)
+
+        self.repl.on_tab()
+        self.assertTrue(self.repl.list_win_visible)
+        self.assertEqual(self.repl.current_line, "completion_alpha")
+        self.repl.on_tab()
+        self.assertEqual(self.repl.current_line, "completion_beta")
+
+        self.repl.update_completion()
+        self.assertFalse(self.repl.list_win_visible)
+
+    def test_auto_display_list_disabled_still_completes_single_match(self):
+        self.repl.config.auto_display_list = False
+        self.repl.interp.locals["completion_alpha"] = 1
+        for character in "completion_a":
+            self.repl.process_event(character)
+
+        self.assertFalse(self.repl.list_win_visible)
+        self.repl.on_tab()
+        self.assertEqual(self.repl.current_line, "completion_alpha")
+        self.assertFalse(self.repl.list_win_visible)
+
     def test_code_finished_will_parse(self):
         self.repl.buffer = ["1 + 1"]
         self.assertTrue(self.cfwp("\n".join(self.repl.buffer)), (True, True))
