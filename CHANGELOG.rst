@@ -13,6 +13,7 @@ New features:
 Fixes:
 * #382: Keep blank lines in pasted code from ending a block before its
   except, else, elif or finally clause
+* #530: Run directories that contain a ``__main__.py`` file
 * #747: Do not crash when printing text that the terminal encoding cannot
   represent
 * #748: Do not crash when keys are typed while code is running
