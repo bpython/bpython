@@ -161,7 +161,7 @@ def parse(
     parser.add_argument(
         "args",
         nargs=argparse.REMAINDER,
-        help="File to execute and additional arguments passed on to the executed script.",
+        help="File, or directory containing __main__.py, to execute and additional arguments passed on to the executed script.",
     )
 
     try:
@@ -253,23 +253,31 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
 
     args should be a [faked] sys.argv.
     """
+    filename = args[0]
     try:
-        with tokenize.open(args[0]) as sourcefile:
+        if os.path.isdir(filename):
+            # unlike os.path.abspath, this keeps ".." after a symlink intact
+            directory = str(Path(filename).absolute())
+            filename = os.path.join(directory, "__main__.py")
+            spec = importlib.util.spec_from_file_location("__main__", filename)
+        else:
+            directory = os.path.abspath(os.path.dirname(filename))
+            spec = importlib.util.spec_from_loader("__main__", loader=None)
+        with tokenize.open(filename) as sourcefile:
             source = sourcefile.read()
     except (LookupError, SyntaxError, UnicodeError) as e:
-        print(f"bpython: can't decode file '{args[0]}': {e}", file=sys.stderr)
+        print(f"bpython: can't decode file '{filename}': {e}", file=sys.stderr)
         raise SystemExit(1)
     except OSError as e:
         # print an error and exit (if -i is specified the calling code will continue)
-        print(f"bpython: can't open file '{args[0]}: {e}", file=sys.stderr)
+        print(f"bpython: can't open file '{filename}': {e}", file=sys.stderr)
         raise SystemExit(e.errno)
     old_argv, sys.argv = sys.argv, args
-    sys.path.insert(0, os.path.abspath(os.path.dirname(args[0])))
-    spec = importlib.util.spec_from_loader("__main__", loader=None)
+    sys.path.insert(0, directory)
     assert spec
     mod = importlib.util.module_from_spec(spec)
     sys.modules["__main__"] = mod
     interpreter.locals.update(mod.__dict__)  # type: ignore  # TODO use a more specific type that has a .locals attribute
-    interpreter.locals["__file__"] = args[0]  # type: ignore  # TODO use a more specific type that has a .locals attribute
-    interpreter.runsource(source, args[0], "exec")
+    interpreter.locals["__file__"] = filename  # type: ignore  # TODO use a more specific type that has a .locals attribute
+    interpreter.runsource(source, filename, "exec")
     sys.argv = old_argv

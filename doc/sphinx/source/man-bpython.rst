@@ -47,6 +47,8 @@ The long and short forms of options, shown here as alternatives, are equivalent.
 If :program:`bpython` sees an argument it does not know, execution falls back to
 the regular Python interpreter.
 
+If *file* is a directory, :program:`bpython` runs the ``__main__.py`` in it.
+
 The following options are supported by all frontends:
 
 --config=<config>      Use <config> instead of default config file.
