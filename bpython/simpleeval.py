@@ -156,7 +156,7 @@ def simple_eval(
             if not (
                 type(left) in _numeric_types and type(right) in _numeric_types
             ):
-                raise ValueError("binary + and - only allowed on builtin nums")  # noqa: TRY004
+                raise ValueError("binary + and - only allowed on builtin nums")
             if isinstance(node.op, ast.Add):
                 return left + right
             else:
