@@ -255,11 +255,11 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
     try:
         if os.path.isdir(filename):
             # unlike os.path.abspath, this keeps ".." after a symlink intact
-            directory = str(Path(filename).absolute())
-            filename = os.path.join(directory, "__main__.py")
+            directory = Path(filename).absolute()
+            filename = str(directory / "__main__.py")
             spec = importlib.util.spec_from_file_location("__main__", filename)
         else:
-            directory = os.path.abspath(os.path.dirname(filename))
+            directory = Path(os.path.abspath(os.path.dirname(filename)))
             spec = importlib.util.spec_from_loader("__main__", loader=None)
         with tokenize.open(filename) as sourcefile:
             source = sourcefile.read()
@@ -271,7 +271,7 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
         print(f"bpython: can't open file '{filename}': {e}", file=sys.stderr)
         raise SystemExit(e.errno)
     old_argv, sys.argv = sys.argv, args
-    sys.path.insert(0, directory)
+    sys.path.insert(0, str(directory))
     assert spec
     mod = importlib.util.module_from_spec(spec)
     sys.modules["__main__"] = mod
