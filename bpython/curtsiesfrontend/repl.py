@@ -22,7 +22,6 @@ from typing import (
     Literal,
     Protocol,
     Self,
-    cast,
 )
 
 import greenlet
@@ -48,6 +47,7 @@ from pygments.token import _TokenType
 
 from .. import __version__
 from ..config import Config, getpreferredencoding
+from ..editor import ActionArg, Editor, EditorAction, EditorResult, create_editor
 from ..formatter import BPythonFormatter
 from ..line import CHARACTER_PAIR_MAP
 from ..pager import get_pager_command
@@ -403,6 +403,8 @@ class BaseRepl(Repl):
             schedule_refresh=self.schedule_refresh,
         )
         self.edit_keys = edit_keys.mapping_with_config(config, key_dispatch)
+        self.editor: Editor = create_editor(config.edit_mode, self.edit_keys)
+        self._editor_status_label: str | None = None
         logger.debug("starting parent init")
         # interp is a subclass of repl.Interpreter, so it definitely,
         # implements the methods of Interpreter!
@@ -505,6 +507,8 @@ class BaseRepl(Repl):
             # this case will trigger during unit tests when stdout is redirected
             self.width = -1
             self.height = -1
+
+        self._update_editor_status()
 
         if banner is not None:
             self.status_bar.message(banner)
@@ -751,6 +755,89 @@ class BaseRepl(Repl):
             raise ValueError(f"Don't know how to handle event type: {e!r}")
         return None
 
+    def _update_editor_status(self) -> None:
+        label = self.editor.status_label
+        if label == self._editor_status_label:
+            return
+        if (
+            self._editor_status_label is not None
+            and self._editor_status_label in self.status_bar.permanent_stack
+        ):
+            self.status_bar.pop_permanent_message(self._editor_status_label)
+        self._editor_status_label = label
+        if label is not None:
+            self.status_bar.push_permanent_message(label)
+
+    def _apply_editor_action(self, action: EditorAction, action_arg: ActionArg) -> None:
+        if action is EditorAction.HISTORY_UP:
+            for _ in range(int(action_arg) if isinstance(action_arg, int) else 1):
+                self.up_one_line()
+        elif action is EditorAction.HISTORY_DOWN:
+            for _ in range(int(action_arg) if isinstance(action_arg, int) else 1):
+                self.down_one_line()
+        elif action is EditorAction.HISTORY_FIRST:
+            self.rl_history.enter(self.current_line)
+            self._set_current_line(
+                tabs_to_spaces(self.rl_history.first()),
+                update_completion=False,
+                reset_rl_history=False,
+            )
+            self._set_cursor_offset(len(self.current_line), reset_rl_history=False)
+        elif action is EditorAction.HISTORY_LAST:
+            self.rl_history.enter(self.current_line)
+            self.rl_history.index = 0
+            self._set_current_line(
+                tabs_to_spaces(self.rl_history.entry),
+                update_completion=False,
+                reset_rl_history=False,
+            )
+            self._set_cursor_offset(len(self.current_line), reset_rl_history=False)
+        elif action in (EditorAction.SEARCH_FORWARD, EditorAction.SEARCH_BACKWARD):
+            if isinstance(action_arg, tuple):
+                query, count = action_arg
+            else:
+                query, count = str(action_arg or ""), 1
+            if not query:
+                return
+            self.rl_history.enter(self.current_line)
+            line = self.current_line
+            for _ in range(int(count)):
+                if action is EditorAction.SEARCH_FORWARD:
+                    line = self.rl_history.back(False, search=True, target=query)
+                else:
+                    line = self.rl_history.forward(False, search=True, target=query)
+            self._set_current_line(
+                tabs_to_spaces(line),
+                update_completion=False,
+                reset_rl_history=False,
+            )
+            found = self.current_line.find(query)
+            self._set_cursor_offset(
+                found if found >= 0 else len(self.current_line),
+                reset_rl_history=False,
+            )
+        if self.current_line and self.editor.status_label is not None:
+            self.cursor_offset = min(
+                max(0, self.cursor_offset), len(self.current_line) - 1
+            )
+
+    def _apply_editor_result(self, result: EditorResult) -> bool:
+        if result.line != self.current_line:
+            self.current_line = result.line
+        if result.cursor_offset != self.cursor_offset:
+            self.cursor_offset = result.cursor_offset
+        if result.cut_buffer is not None and result.cut_buffer != self.cut_buffer:
+            self.cut_buffer = result.cut_buffer
+        self._update_editor_status()
+        if result.action is not None:
+            if result.action is EditorAction.EXECUTE:
+                self.on_enter()
+            else:
+                self._apply_editor_action(result.action, result.action_arg)
+            self._update_editor_status()
+            return True
+        return result.handled
+
     def process_key_event(self, e: str) -> None:
         # To find the curtsies name for a keypress, try
         # python -m curtsies.events
@@ -758,6 +845,10 @@ class BaseRepl(Repl):
             return self.status_bar.process_event(e)
         if self.stdin.has_focus:
             return self.stdin.process_event(e)
+        if self._apply_editor_result(
+            self.editor.feed(e, self.current_line, self.cursor_offset, self.cut_buffer)
+        ):
+            return
 
         if (
             e
@@ -792,18 +883,12 @@ class BaseRepl(Repl):
             and self.incr_search_mode != SearchMode.NO_SEARCH
         ):
             self.add_to_incremental_search(backspace=True)
-        elif e in self.edit_keys.cut_buffer_edits:
-            self.readline_kill(e)
-        elif e in self.edit_keys.simple_edits:
-            self.cursor_offset, self.current_line = cast(
-                tuple[int, str],
-                self.edit_keys.call(
-                    e,
-                    cursor_offset=self.cursor_offset,
-                    line=self.current_line,
-                    cut_buffer=self.cut_buffer,
-                ),
+        elif self._apply_editor_result(
+            self.editor.handle_edit_key(
+                e, self.current_line, self.cursor_offset, self.cut_buffer
             )
+        ):
+            pass
         elif e in key_dispatch[self.config.cut_to_buffer_key]:
             self.cut_to_buffer()
         elif e in key_dispatch[self.config.reimport_key]:
@@ -988,6 +1073,8 @@ class BaseRepl(Repl):
         self.history.append(self.current_line)
         self.all_logical_lines.append((self.current_line, LineType.INPUT))
         self.push(self.current_line, insert_into_history=new_code)
+        self.editor.new_line()
+        self._update_editor_status()
 
     def on_tab(self, back: bool = False) -> None:
         """Do something on tab key
@@ -2201,6 +2288,7 @@ See {EXAMPLE_CONFIG_URL} for an example config file.
 Press {self.config.edit_config_key} to edit this config file.
 """
 
+        help_message += self.editor.help_text()
         return f"bpython-curtsies version {__version__} using curtsies version {curtsies_version}\n{help_message}"
 
     def key_help_text(self) -> str:

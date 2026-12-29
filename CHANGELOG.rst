@@ -8,6 +8,7 @@ General information:
 
 
 New features:
+* #886: Add optional vi line-editing mode via ``edit_mode = vi`` in config
 
 
 Fixes:
