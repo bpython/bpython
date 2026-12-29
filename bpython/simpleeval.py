@@ -153,9 +153,7 @@ def simple_eval(
             # as right operation, we evaluate as much as possible
             left = _convert(node.left)
             right = _convert(node.right)
-            if not (
-                type(left) in _numeric_types and type(right) in _numeric_types
-            ):
+            if not (type(left) in _numeric_types and type(right) in _numeric_types):
                 raise ValueError("binary + and - only allowed on builtin nums")
             if isinstance(node.op, ast.Add):
                 return left + right
