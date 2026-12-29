@@ -72,6 +72,17 @@ class TestSimpleEval(unittest.TestCase):
         with self.assertRaises(ValueError):
             simple_eval("a + 1", {"a": Spam()})
 
+    def test_binary_operators_on_number_subclasses(self):
+        class TrickyInt(int):
+            def __add__(self, other):
+                raise AssertionError("user code must not run")
+
+            __sub__ = __radd__ = __rsub__ = __add__
+
+        for expr in ("x + 1", "x - 1", "1 + x", "1 - x"):
+            with self.subTest(expr=expr), self.assertRaises(ValueError):
+                simple_eval(expr, {"x": TrickyInt(1)})
+
     def test_operators_on_numbers(self):
         self.assertEqual(simple_eval("-2"), -2)
         self.assertEqual(simple_eval("1 + 1"), 2)
