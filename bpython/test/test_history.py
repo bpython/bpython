@@ -37,6 +37,26 @@ class TestHistory(unittest.TestCase):
         self.assertTrue(self.history.is_at_start)
         self.assertFalse(self.history.is_at_end)
 
+    def test_last_returns_the_line_being_entered(self):
+        self.history.enter("#current_input")
+
+        self.history.first()
+        self.assertEqual(self.history.last(), "#current_input")
+        self.assertEqual(self.history.index, 0)
+        # Calling it when already at the start returns the same line.
+        self.assertEqual(self.history.last(), "#current_input")
+
+    def test_last_with_empty_history(self):
+        history = History()
+
+        self.assertEqual(history.last(), "")
+
+    def test_last_with_no_entries(self):
+        # ``History([])`` used to raise IndexError here.
+        history = History([])
+
+        self.assertEqual(history.last(), "")
+
     def test_back(self):
         self.assertEqual(self.history.back(), "#999")
         self.assertNotEqual(self.history.back(), "#999")
