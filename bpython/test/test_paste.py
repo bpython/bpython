@@ -8,12 +8,13 @@ from pathlib import Path
 from bpython.paste import PasteFailed, PasteHelper
 
 
-@unittest.skipIf(sys.platform == "win32", "helper scripts need a shebang")
 class TestPasteHelper(unittest.TestCase):
     def make_helper(self, body: str) -> str:
-        fd, path = tempfile.mkstemp()
-        with os.fdopen(fd, "w") as f:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".py", delete=False
+        ) as f:
             f.write(f"#!{sys.executable}\n{body}\n")
+            path = f.name
         Path(path).chmod(stat.S_IRWXU)
         self.addCleanup(os.unlink, path)
         return path
