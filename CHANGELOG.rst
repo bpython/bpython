@@ -22,6 +22,7 @@ Fixes:
 * #900, #985: Do not crash when output without a trailing newline contains
   control characters
 * #1057: Preserve the indentation of pasted code
+* Keep the session when a single line is edited in the external editor
 * #827: Do not send input to the external editor when the terminal is resized
 * Do not crash when the pager or editor is missing
 * Fix forward incremental history search skipping entries when the current
