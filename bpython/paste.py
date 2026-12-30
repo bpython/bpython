@@ -85,7 +85,8 @@ class PasteHelper:
             encoding = getpreferredencoding()
             helper.stdin.write(s.encode(encoding))
             output = helper.communicate()[0].decode(encoding)
-            paste_url = output.split()[0]
+            words = output.split()
+            paste_url = words[0] if words else ""
         except OSError as e:
             if e.errno == errno.ENOENT:
                 raise PasteFailed("Helper program not found.")
