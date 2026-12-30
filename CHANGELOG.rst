@@ -11,6 +11,7 @@ New features:
 
 
 Fixes:
+* Complete attributes after indexing a built-in container with a signed number
 * #74: Honor ``auto_display_list`` in the Curtsies frontend without disabling
   Tab completion
 * #382: Keep blank lines in pasted code from ending a block before its

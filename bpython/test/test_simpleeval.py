@@ -27,6 +27,21 @@ class TestSimpleEval(unittest.TestCase):
         """Literals can be indexed into"""
         self.assertEqual(simple_eval("[1,2][0]"), 1)
 
+    def test_signed_indexing(self):
+        for expression, expected in (
+            ("[1, 2][-1]", 2),
+            ("(1, 2)[+0]", 1),
+            ('"abc"[-1]', "c"),
+            ("b'abc'[-1]", 99),
+            ("{-1: 2}[-1]", 2),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(simple_eval(expression), expected)
+        with self.assertRaises(EvaluationError):
+            simple_eval("[][-1]")
+        with self.assertRaises(ValueError):
+            simple_eval("[1][-f()]", {"f": lambda: 0})
+
     def test_name_lookup(self):
         """Names can be looked up in a namespace"""
         self.assertEqual(simple_eval("a", {"a": 1}), 1)

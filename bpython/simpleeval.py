@@ -162,7 +162,7 @@ def simple_eval(
 
         # this is a deviation from literal_eval: we allow indexing
         elif isinstance(node, ast.Subscript) and isinstance(
-            node.slice, (ast.Constant, ast.Name)
+            node.slice, (ast.Constant, ast.Name, ast.UnaryOp)
         ):
             obj = _convert(node.value)
             index = _convert(node.slice)

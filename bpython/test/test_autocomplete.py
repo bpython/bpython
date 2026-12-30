@@ -271,6 +271,16 @@ class TestExpressionAttributeCompletion(unittest.TestCase):
             {"method", "a", "b"},
         )
 
+    def test_signed_index_completion(self):
+        for container in ([Foo()], (Foo(),), {-1: Foo(), 0: Foo()}):
+            for index in ("-1", "+0"):
+                with self.subTest(container=type(container), index=index):
+                    line = f"a[{index}]."
+                    self.assertSetEqual(
+                        self.com.matches(len(line), line, locals_={"a": container}),
+                        {"method", "a", "b"},
+                    )
+
     def test_other_getitem_methods_not_called(self):
         class FakeList:
             def __getitem__(inner_self, i):
