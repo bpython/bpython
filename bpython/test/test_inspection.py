@@ -77,6 +77,23 @@ class TestInspection(unittest.TestCase):
         defaults = inspection.getfuncprops("spam", spam).argspec.defaults
         self.assertEqual(repr(defaults[0]), '"foo, bar"')
 
+    def test_parsekeywordpairs_comments(self):
+        # fmt: off
+        def spam(
+            # the first (comment)
+            eggs,  # no default, one comma
+            foo=23,  # noqa: E501
+            *,
+            bar="# yay"  # last
+        ):
+            pass
+        # fmt: on
+
+        argspec = inspection.getfuncprops("spam", spam).argspec
+        self.assertEqual(argspec.args, ["eggs", "foo"])
+        self.assertEqual(repr(argspec.defaults), "[23]")
+        self.assertEqual(repr(argspec.kwonly_defaults), "{'bar': \"# yay\"}")
+
     def test_get_encoding_ascii(self):
         self.assertEqual(inspection.get_encoding(encoding_ascii), "ascii")
         self.assertEqual(inspection.get_encoding(encoding_ascii.foo), "ascii")

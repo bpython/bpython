@@ -151,6 +151,9 @@ def parsekeywordpairs(signature: str) -> dict[str, str]:
                 preamble = False
             continue
 
+        if token in Token.Comment:
+            continue
+
         if token is Token.Punctuation:
             if value in "({[":
                 parendepth += 1

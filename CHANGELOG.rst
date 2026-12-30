@@ -27,6 +27,7 @@ Fixes:
 * Fix forward incremental history search skipping entries when the current
   entry is included in the search
 * Avoid rebuilding the history list for each entry during forward searches
+* Show the signature of functions with comments between their parameters
 
 Changes to dependencies:
 
