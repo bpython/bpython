@@ -281,6 +281,17 @@ class TestExpressionAttributeCompletion(unittest.TestCase):
                         {"method", "a", "b"},
                     )
 
+    def test_sign_before_something_else_than_a_number(self):
+        for index in ("-t", "+t", "-t[0]"):
+            with self.subTest(index=index):
+                line = f"a[{index}]."
+                self.assertSetEqual(
+                    self.com.matches(
+                        len(line), line, locals_={"a": [Foo()], "t": "bla"}
+                    ),
+                    set(),
+                )
+
     def test_other_getitem_methods_not_called(self):
         class FakeList:
             def __getitem__(inner_self, i):

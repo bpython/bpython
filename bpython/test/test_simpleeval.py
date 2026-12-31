@@ -41,6 +41,8 @@ class TestSimpleEval(unittest.TestCase):
             simple_eval("[][-1]")
         with self.assertRaises(ValueError):
             simple_eval("[1][-f()]", {"f": lambda: 0})
+        with self.assertRaises(ValueError):
+            simple_eval("[1][-t]", {"t": "bla"})
 
     def test_name_lookup(self):
         """Names can be looked up in a namespace"""
