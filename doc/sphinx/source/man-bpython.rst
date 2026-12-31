@@ -8,8 +8,6 @@ Synopsis
 
 **bpython** [*options*] [*file* [*args*]]
 
-**bpython-curses** [*options*] [*file* [*args*]]
-
 **bpython-urwid** [*options*] [*file* [*args*]]
 
 
