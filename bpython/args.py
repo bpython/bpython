@@ -253,12 +253,12 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
 
     args should be a [faked] sys.argv.
     """
-    filename = args[0]
+    filename: str | Path = args[0]
     try:
         if os.path.isdir(filename):
             # unlike os.path.abspath, this keeps ".." after a symlink intact
             directory = Path(filename).absolute()
-            filename = str(directory / "__main__.py")
+            filename = directory / "__main__.py"
             spec = importlib.util.spec_from_file_location("__main__", filename)
         else:
             directory = Path(os.path.abspath(os.path.dirname(filename)))
@@ -278,6 +278,6 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
     mod = importlib.util.module_from_spec(spec)
     sys.modules["__main__"] = mod
     interpreter.locals.update(mod.__dict__)  # type: ignore  # TODO use a more specific type that has a .locals attribute
-    interpreter.locals["__file__"] = filename  # type: ignore  # TODO use a more specific type that has a .locals attribute
-    interpreter.runsource(source, filename, "exec")
+    interpreter.locals["__file__"] = str(filename)  # type: ignore  # TODO use a more specific type that has a .locals attribute
+    interpreter.runsource(source, str(filename), "exec")
     sys.argv = old_argv
