@@ -207,7 +207,7 @@ man_pages = [
     (
         "man-bpython",
         "bpython",
-        "a fancy {curtsies, curses, urwid} interface to the Python interactive interpreter",
+        "a fancy {curtsies, urwid} interface to the Python interactive interpreter",
         [],
         1,
     ),
