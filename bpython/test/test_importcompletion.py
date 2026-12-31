@@ -115,6 +115,20 @@ class TestSimpleComplete(unittest.TestCase):
             self.module_gatherer.complete(line.index(","), line), {"a1", "a2"}
         )
 
+    def test_parenthesized_from_import(self):
+        line = "from zzabc import (e, f)"
+        self.assertSetEqual(
+            self.module_gatherer.complete(line.index(","), line), {"e"}
+        )
+        self.assertSetEqual(
+            self.module_gatherer.complete(line.index(")"), line), {"f"}
+        )
+
+        line = "from zzefg import(a"
+        self.assertSetEqual(
+            self.module_gatherer.complete(len(line), line), {"a1", "a2"}
+        )
+
 
 class TestRealComplete(unittest.TestCase):
     def setUp(self):
