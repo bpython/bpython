@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 from bpython import args
 from bpython.config import getpreferredencoding
+from bpython.repl import Interpreter
 
 
 def run_with_tty(command):
@@ -149,6 +150,31 @@ class TestExecArgs(unittest.TestCase):
                 ):
                     args.exec_code(interpreter, [f.name])
                 self.assertEqual(interpreter.locals["value"], 233)
+
+    def test_exec_defines_names_in_main_module(self):
+        with tempfile.NamedTemporaryFile(mode="w") as f:
+            f.write(
+                dedent("""\
+                import pickle
+
+                class Spam:
+                    pass
+
+                spam = pickle.loads(pickle.dumps(Spam()))
+                """)
+            )
+            f.flush()
+            with (
+                patch.dict(sys.modules),
+                patch.object(sys, "path", sys.path.copy()),
+            ):
+                interpreter = Interpreter()
+                args.exec_code(interpreter, [f.name])
+                self.assertIs(vars(sys.modules["__main__"]), interpreter.locals)
+            self.assertIsInstance(
+                interpreter.locals["spam"], interpreter.locals["Spam"]
+            )
+            self.assertEqual(interpreter.locals["__file__"], f.name)
 
     def test_exec_invalid_source_encoding(self):
         for source in (

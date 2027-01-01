@@ -283,7 +283,10 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
     sys.path.insert(0, str(directory))
     assert spec
     mod = importlib.util.module_from_spec(spec)
-    sys.modules["__main__"] = mod
+    if interpreter.locals is not vars(sys.modules["__main__"]):  # type: ignore  # TODO use a more specific type that has a .locals attribute
+        # Otherwise keep the module: the script's names have to be available
+        # from __main__, e.g. to pickle instances of its classes.
+        sys.modules["__main__"] = mod
     interpreter.locals.update(mod.__dict__)  # type: ignore  # TODO use a more specific type that has a .locals attribute
     interpreter.locals["__file__"] = filename  # type: ignore  # TODO use a more specific type that has a .locals attribute
     interpreter.runsource(source, filename, "exec")
