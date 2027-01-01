@@ -31,6 +31,8 @@ Fixes:
   entry is included in the search
 * Avoid rebuilding the history list for each entry during forward searches
 * Show the signature of functions with comments between their parameters
+* #1050: Keep output without a trailing newline with the prompt that
+  follows it.
 
 Changes to dependencies:
 
