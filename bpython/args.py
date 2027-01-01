@@ -253,17 +253,23 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
 
     args should be a [faked] sys.argv.
     """
-    filename: str | Path = args[0]
+    filename: str = args[0]
     try:
-        if os.path.isdir(filename):
+        main_module = Path(filename)
+        if main_module.is_dir():
             # unlike os.path.abspath, this keeps ".." after a symlink intact
-            directory = Path(filename).absolute()
-            filename = directory / "__main__.py"
-            spec = importlib.util.spec_from_file_location("__main__", filename)
+            directory = main_module.absolute()
+            main_module = directory / "__main__.py"
+            filename = str(main_module)
+            spec = importlib.util.spec_from_file_location("__main__", main_module)
         else:
-            directory = Path(os.path.abspath(os.path.dirname(filename)))
+            directory = main_module.absolute().parent
+            if not main_module.is_absolute():
+                # for consistency with __file__ produced by cpython
+                filename = f"{directory}/{filename}"
             spec = importlib.util.spec_from_loader("__main__", loader=None)
-        with tokenize.open(filename) as sourcefile:
+
+        with tokenize.open(main_module) as sourcefile:
             source = sourcefile.read()
     except (LookupError, SyntaxError, UnicodeError) as e:
         print(f"bpython: can't decode file '{filename}': {e}", file=sys.stderr)
@@ -272,12 +278,13 @@ def exec_code(interpreter: code.InteractiveInterpreter, args: list[str]) -> None
         # print an error and exit (if -i is specified the calling code will continue)
         print(f"bpython: can't open file '{filename}': {e}", file=sys.stderr)
         raise SystemExit(e.errno)
+
     old_argv, sys.argv = sys.argv, args
     sys.path.insert(0, str(directory))
     assert spec
     mod = importlib.util.module_from_spec(spec)
     sys.modules["__main__"] = mod
     interpreter.locals.update(mod.__dict__)  # type: ignore  # TODO use a more specific type that has a .locals attribute
-    interpreter.locals["__file__"] = str(filename)  # type: ignore  # TODO use a more specific type that has a .locals attribute
-    interpreter.runsource(source, str(filename), "exec")
+    interpreter.locals["__file__"] = filename  # type: ignore  # TODO use a more specific type that has a .locals attribute
+    interpreter.runsource(source, filename, "exec")
     sys.argv = old_argv
