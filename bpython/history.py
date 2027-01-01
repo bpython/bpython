@@ -131,7 +131,7 @@ class History:
         """Move one step forward in the history."""
         if target is None:
             target = self.saved_line
-        if self.index > 1:
+        if self.index > 0:
             if search:
                 self.index -= self.find_partial_match_forward(target, include_current)
             elif start:
