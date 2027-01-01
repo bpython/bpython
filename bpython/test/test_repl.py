@@ -218,6 +218,11 @@ class TestArgspec(unittest.TestCase):
         # Argument position
         self.assertEqual(self.repl.arg_pos, 1)
 
+        # The parameters of the lambda are still being typed
+        self.set_input_line("spam(1, c=lambda a, b")
+        self.assertTrue(self.repl.get_args())
+        self.assertEqual(self.repl.arg_pos, "c")
+
     @unittest.skipIf(pypy, "range pydoc has no signature in pypy")
     def test_issue127(self):
         self.set_input_line("x=range(")
@@ -281,6 +286,12 @@ class TestArgspecInternal(unittest.TestCase):
             ("spam(", ("spam", 0)),
             ("spam(map([]", ("map", 0)),
             ("spam((), ", ("spam", 1)),
+            ("spam(1, lambda", ("spam", 1)),
+            ("spam(1, lambda a, b", ("spam", 1)),
+            ("spam(1, [lambda a, b=2", ("spam", 1)),
+            ("spam(1, b=lambda *a, **k", ("spam", "b")),
+            ("spam(1, lambda a=eggs(2, ", ("eggs", 1)),
+            ("lambda a", (None, None)),
         ]:
             te(fa(line), (func, argnum))
 

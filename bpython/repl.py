@@ -633,7 +633,7 @@ class Repl(metaclass=abc.ABCMeta):
                 else:
                     stack[-1].function_expr = ""
                     stack[-1].full_expr += value
-            while stack[-1].opening in "[{":
+            while stack[-1].opening in ("[", "{", "lambda"):
                 stack.pop()
             elem1 = stack.pop()
             elem2 = stack.pop()
