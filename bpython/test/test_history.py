@@ -19,7 +19,7 @@ class TestHistory(unittest.TestCase):
         self.assertFalse(self.history.is_at_end)
 
     def test_is_at_end(self):
-        self.history.last()
+        self.history.reset()
 
         self.assertEqual(self.history.index, 0)
         self.assertTrue(self.history.is_at_start)
@@ -30,12 +30,6 @@ class TestHistory(unittest.TestCase):
 
         self.assertFalse(self.history.is_at_start)
         self.assertTrue(self.history.is_at_end)
-
-    def test_last(self):
-        self.history.last()
-
-        self.assertTrue(self.history.is_at_start)
-        self.assertFalse(self.history.is_at_end)
 
     def test_back(self):
         self.assertEqual(self.history.back(), "#999")
