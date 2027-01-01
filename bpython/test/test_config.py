@@ -60,6 +60,19 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(struct.help_key, "C-h")
         self.assertEqual(struct.backspace_key, "")
 
+    def test_keybindings_rebind_to_later_default(self):
+        # backspace is read before help, whose default is F1: rebinding
+        # backspace to F1 must still unbind help instead of double-binding.
+        struct = self.load_temp_config(
+            textwrap.dedent("""
+            [keyboard]
+            backspace = F1
+            """)
+        )
+
+        self.assertEqual(struct.backspace_key, "F1")
+        self.assertEqual(struct.help_key, "")
+
     def test_keybindings_use_other_default_issue_447(self):
         struct = self.load_temp_config(
             textwrap.dedent("""

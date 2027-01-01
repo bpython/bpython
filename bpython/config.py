@@ -227,19 +227,25 @@ class Config:
         }
 
         def get_key_no_doublebind(command: str) -> str:
-            default_commands_to_keys = _DEFAULTS["keyboard"]
-            requested_key = config.get("keyboard", command)
+            return config.get("keyboard", command)
 
-            try:
-                default_command = default_keys_to_commands[requested_key]
-                if default_commands_to_keys[default_command] == config.get(
-                    "keyboard", default_command
-                ):
+        def clear_doublebound_defaults() -> None:
+            # A key rebound to another command's default unbinds that command,
+            # unless it was rebound too. This runs after every key is read:
+            # clearing inline would be overwritten when the default command
+            # happens to be read after the rebound one (e.g. backspace = F1
+            # left both backspace and help on F1).
+            for command, default_key in _DEFAULTS["keyboard"].items():
+                key = config.get("keyboard", command)
+                if not key or key == default_key:
+                    continue
+                default_command = default_keys_to_commands.get(key)
+                if default_command is None or default_command == command:
+                    continue
+                if config.get("keyboard", default_command) == _DEFAULTS["keyboard"][
+                    default_command
+                ]:
                     setattr(self, f"{default_command}_key", "")
-            except KeyError:
-                pass
-
-            return requested_key
 
         self.config_path = config_path.absolute() if config_path is not None else None
         self.hist_file = Path(config.get("general", "hist_file")).expanduser()
@@ -298,6 +304,7 @@ class Config:
         self.edit_current_block_key = get_key_no_doublebind("edit_current_block")
         self.external_editor_key = get_key_no_doublebind("external_editor")
         self.help_key = get_key_no_doublebind("help")
+        clear_doublebound_defaults()
 
         self.pastebin_confirm = config.getboolean("general", "pastebin_confirm")
         self.pastebin_url = config.get("general", "pastebin_url")
