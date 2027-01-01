@@ -71,35 +71,40 @@ def run_with_tty(command):
 class TestExecArgs(unittest.TestCase):
     def test_exec_directory(self):
         with tempfile.TemporaryDirectory() as tempdir, chdir(tempdir):
+            os.mkdir("app")
+            self._check_exec_directory("app")
+
+    @unittest.skipIf(sys.platform == "win32", "Creating symlinks may require privileges")
+    def test_exec_directory_via_symlink(self):
+        with tempfile.TemporaryDirectory() as tempdir, chdir(tempdir):
             os.makedirs("app/child")
             os.symlink("app/child", "link")
-            Path("app/bpython_sibling.py").write_text("value = 42\n")
-            Path("app/__main__.py").write_text(
-                dedent("""\
-                import sys
-                from bpython_sibling import value
-                argv = sys.argv
-                path = sys.path[0]
-                """)
-            )
-            for name in ("app", "link/.."):
-                with self.subTest(name=name):
-                    interpreter = code.InteractiveInterpreter()
-                    with (
-                        patch.dict(sys.modules),
-                        patch.object(sys, "path", sys.path.copy()),
-                    ):
-                        args.exec_code(interpreter, [name, "arg"])
-                    directory = os.path.join(os.getcwd(), name)
-                    filename = os.path.join(directory, "__main__.py")
-                    self.assertEqual(interpreter.locals["value"], 42)
-                    self.assertEqual(interpreter.locals["argv"], [name, "arg"])
-                    self.assertEqual(interpreter.locals["path"], directory)
-                    self.assertEqual(interpreter.locals["__name__"], "__main__")
-                    self.assertEqual(interpreter.locals["__file__"], filename)
-                    self.assertEqual(
-                        interpreter.locals["__spec__"].origin, filename
-                    )
+            self._check_exec_directory("link/..")
+
+    def _check_exec_directory(self, name):
+        Path("app/bpython_sibling.py").write_text("value = 42\n")
+        Path("app/__main__.py").write_text(
+            dedent("""\
+            import sys
+            from bpython_sibling import value
+            argv = sys.argv
+            path = sys.path[0]
+            """)
+        )
+        interpreter = code.InteractiveInterpreter()
+        with (
+            patch.dict(sys.modules),
+            patch.object(sys, "path", sys.path.copy()),
+        ):
+            args.exec_code(interpreter, [name, "arg"])
+        directory = os.path.join(os.getcwd(), name)
+        filename = os.path.join(directory, "__main__.py")
+        self.assertEqual(interpreter.locals["value"], 42)
+        self.assertEqual(interpreter.locals["argv"], [name, "arg"])
+        self.assertEqual(interpreter.locals["path"], directory)
+        self.assertEqual(interpreter.locals["__name__"], "__main__")
+        self.assertEqual(interpreter.locals["__file__"], filename)
+        self.assertEqual(interpreter.locals["__spec__"].origin, filename)
 
     def test_exec_dunder_file(self):
         with tempfile.NamedTemporaryFile(mode="w") as f:
