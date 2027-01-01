@@ -139,6 +139,34 @@ class TestHistoryForwardIncludeCurrent(unittest.TestCase):
         )
         self.assertEqual(self.history.index, 2)
 
+    def test_forward_search_includes_newest_entry(self):
+        for search in (False, True):
+            for entries in (["beta"], ["alpha", "beta"]):
+                with self.subTest(search=search, entries=entries):
+                    history = History(entries)
+                    history.enter("draft")
+                    history.back(start=False)
+                    self.assertEqual(
+                        history.forward(
+                            search=search, target="bet", include_current=True
+                        ),
+                        "beta",
+                    )
+                    self.assertEqual(history.index, 1)
+                    self.assertEqual(
+                        history.forward(search=search, target="bet"), "draft"
+                    )
+                    self.assertEqual(history.index, 0)
+
+    def test_forward_search_newest_miss_restores_draft(self):
+        history = History(["beta"])
+        history.enter("draft")
+        history.back(start=False)
+        self.assertEqual(
+            history.forward(target="missing", include_current=True), "draft"
+        )
+        self.assertEqual(history.index, 0)
+
     def test_forward_search_default_unchanged(self):
         self.assertEqual(self.history.forward(search=True, target="bet"), "beta")
 
