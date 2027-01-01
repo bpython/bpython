@@ -76,8 +76,7 @@ class PasteHelper:
 
         try:
             helper = subprocess.Popen(
-                "",
-                executable=self.executable,
+                [self.executable],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
             )
