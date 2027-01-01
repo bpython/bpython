@@ -165,12 +165,6 @@ class History:
                 return idx + add
         return self.index
 
-    def last(self) -> str:
-        """Move forward to the end of the history."""
-        if not self.is_at_start:
-            self.index = 0
-        return self.entries[0]
-
     @property
     def is_at_end(self) -> bool:
         return self.index >= len(self.entries) or self.index == -1
