@@ -12,6 +12,10 @@ New features:
 
 Fixes:
 * Complete attributes after indexing a built-in container with a signed number
+* Do not crash when the pager or editor is missing
+* Fix forward incremental history search skipping entries when the current
+  entry is included in the search
+* Show the signature of functions with comments between their parameters
 * #74: Honor ``auto_display_list`` in the Curtsies frontend without disabling
   Tab completion
 * #382: Keep blank lines in pasted code from ending a block before its
@@ -20,19 +24,12 @@ Fixes:
   represent
 * #748: Do not crash when keys are typed while code is running
 * #822: Do not crash when undoing after using the interactive help
+* #827: Do not send input to the external editor when the terminal is resized
 * #900, #985: Do not crash when output without a trailing newline contains
   control characters
-* #1057: Preserve the indentation of pasted code
-* #827: Do not send input to the external editor when the terminal is resized
-* Do not crash when the pager or editor is missing
-* Do not crash when ``pastebin_helper`` is a full path on Linux with Python 3.13
-  or newer
-* Fix forward incremental history search skipping entries when the current
-  entry is included in the search
-* Avoid rebuilding the history list for each entry during forward searches
-* Show the signature of functions with comments between their parameters
 * #1050: Keep output without a trailing newline with the prompt that
   follows it.
+* #1057: Preserve the indentation of pasted code
 
 Changes to dependencies:
 
