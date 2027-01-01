@@ -25,6 +25,8 @@ Fixes:
 * #1057: Preserve the indentation of pasted code
 * #827: Do not send input to the external editor when the terminal is resized
 * Do not crash when the pager or editor is missing
+* Do not crash when ``pastebin_helper`` is a full path on Linux with Python 3.13
+  or newer
 * Fix forward incremental history search skipping entries when the current
   entry is included in the search
 * Avoid rebuilding the history list for each entry during forward searches
