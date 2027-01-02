@@ -33,6 +33,7 @@ from typing import Any
 from xdg import BaseDirectory
 
 from .autocomplete import AutocompleteModes
+from .editor import EditMode
 
 default_completion = AutocompleteModes.SIMPLE
 # All supported letters for colors for themes
@@ -159,6 +160,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "tab_length": 4,
         "unicode_box": True,
         "brackets_completion": False,
+        "edit_mode": EditMode.EMACS.value,
     },
     "keyboard": {
         "backspace": "C-h",
@@ -358,6 +360,11 @@ class Config:
             else ("|", "|", "-", "-", "+", "+", "+", "+")
         )
         self.brackets_completion = config.getboolean("general", "brackets_completion")
+        raw_edit_mode = config.get("general", "edit_mode").strip().lower()
+        try:
+            self.edit_mode: EditMode = EditMode(raw_edit_mode)
+        except ValueError:
+            self.edit_mode = EditMode.EMACS
 
 
 def load_theme(

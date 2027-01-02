@@ -55,6 +55,23 @@ Editor for externally editing the current line, session, or config file.
 
 .. versionadded:: 0.13
 
+edit_mode
+^^^^^^^^^
+Line editing mode: ``emacs`` (default) or ``vi``. With ``vi``, new lines
+start in normal mode; ``i``/``a``/``A``/``I`` enter insert mode and
+``<ESC>`` returns to normal mode, where the usual motions (``h``,
+``j``/``k`` for the history, ``w``/``e``/``b``, ``0``/``^``/``$``,
+``f``/``F``/``t``/``T``), operators (``d``/``c``/``y`` with a motion, or
+``dd``/``cc``/``yy`` for the whole line), counts (``2dw``), a characterwise
+visual mode (``v``), ``x``/``X``/``s``/``S``, ``r``, ``R``, ``p``/``P``,
+``u`` (undo the last edit on the line) and history search (``/``, ``?``,
+``n``, ``N``, ``gg``, ``G``) are available. Enter executes the line from
+any mode, and the current mode is shown in the status bar.
+Only the curtsies frontend implements vi mode; ``--vi`` and
+``--edit-mode`` on the command line override this setting.
+
+.. versionadded:: 0.27
+
 flush_output
 ^^^^^^^^^^^^
 Whether to flush all output to stdout on exit (default: True).
