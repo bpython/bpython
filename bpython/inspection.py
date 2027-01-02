@@ -144,6 +144,8 @@ def parsekeywordpairs(signature: str) -> dict[str, str]:
     substack: list[str] = []
     parendepth = 0
     annotation = False
+    # Number of lambdas outside of any parentheses whose body has not started
+    lambdas = 0
     for token, value in Python3Lexer().get_tokens(signature):
         if preamble:
             if token is Token.Punctuation and value == "(":
@@ -163,11 +165,14 @@ def parsekeywordpairs(signature: str) -> dict[str, str]:
                 if parendepth == -1:
                     # End of signature reached
                     break
+                elif parendepth == 0 and lambdas:
+                    # Start of the body of a lambda
+                    lambdas -= 1
                 elif parendepth == 0:
                     # Start of type annotation
                     annotation = True
 
-            if (value, parendepth) in ((",", 0), (")", -1)):
+            if (value, parendepth) in ((",", 0), (")", -1)) and not lambdas:
                 # End of current argument
                 stack.append(substack)
                 substack = []
@@ -177,11 +182,20 @@ def parsekeywordpairs(signature: str) -> dict[str, str]:
         elif token is Token.Operator and value == "=" and parendepth == 0:
             # End of type annotation
             annotation = False
+        elif token is Token.Keyword and value == "lambda" and parendepth == 0:
+            lambdas += 1
 
-        if value and not annotation and (parendepth > 0 or value.strip()):
+        if annotation:
+            continue
+        if parendepth == 0 and token in Token.Text:
+            # Collapse whitespace and line continuations between tokens. They only
+            # matter within the default value, i.e. after the name and "=".
+            if len(substack) > 2 and substack[-1] != " ":
+                substack.append(" ")
+        elif value:
             substack.append(value)
 
-    return {item[0]: "".join(item[2:]) for item in stack if len(item) >= 3}
+    return {item[0]: "".join(item[2:]).rstrip() for item in stack if len(item) >= 3}
 
 
 def _fix_default_values(f: Callable[..., Any], argspec: ArgSpec) -> ArgSpec:
