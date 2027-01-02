@@ -292,6 +292,10 @@ class TestArgspecInternal(unittest.TestCase):
             ("spam(1, b=lambda *a, **k", ("spam", "b")),
             ("spam(1, lambda a=eggs(2, ", ("eggs", 1)),
             ("lambda a", (None, None)),
+            ("spam (1, ", ("spam", 1)),
+            ("spam . eggs (1, ", ("spam.eggs", 1)),
+            ("not spam (1, ", ("spam", 1)),
+            ("spam(1, b = ", ("spam", "b")),
         ]:
             te(fa(line), (func, argnum))
 

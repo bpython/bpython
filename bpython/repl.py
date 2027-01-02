@@ -630,6 +630,8 @@ class Repl(metaclass=abc.ABCMeta):
                     stack[-1].full_expr += value
                 elif token is Token.Keyword and value == "lambda":
                     stack.append(_FuncExpr(value, "", 0, value))
+                elif value.isspace():
+                    stack[-1].full_expr += value
                 else:
                     stack[-1].function_expr = ""
                     stack[-1].full_expr += value
