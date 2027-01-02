@@ -11,7 +11,6 @@ New features:
 
 
 Fixes:
-* #1099: Remove unused ``History.last()``, which returned the oldest entry
 * Complete attributes after indexing a built-in container with a signed number
 * Do not crash when the pager or editor is missing
 * Fix forward incremental history search skipping entries when the current
