@@ -102,7 +102,10 @@ peel_off_string_re = LazyReCompile(
             (?P<bg>[krgybmcwdKRGYBMCWDI]?)?)
         (?P<bold>\x02?)
         \x03
-        (?P<string>[^\x04]*)
+        # The text itself can contain \x04, which only ends the string if another
+        # string or nothing follows.
+        (?P<string>(?:[^\x04]|\x04(?!
+            \x01[krgybmcwdKRGYBMCWD]?[krgybmcwdKRGYBMCWDI]?\x02?\x03|\Z))*)
         \x04
         (?P<rest>.*)
         """,
