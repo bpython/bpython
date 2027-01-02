@@ -24,6 +24,7 @@ Fixes:
 * #747: Do not crash when printing text that the terminal encoding cannot
   represent
 * #748: Do not crash when keys are typed while code is running
+* #784: Display stdout and stderr output from background threads in Curtsies
 * #822: Do not crash when undoing after using the interactive help
 * #827: Do not send input to the external editor when the terminal is resized
 * #900, #985: Do not crash when output without a trailing newline contains

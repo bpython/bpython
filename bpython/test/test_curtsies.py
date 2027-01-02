@@ -1,10 +1,14 @@
 import unittest
 from collections import namedtuple
+from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 import curtsies.events
 
-from bpython.curtsies import combined_events
+from bpython.config import Config
+from bpython.curtsies import FullCurtsiesRepl, combined_events
 from bpython.curtsiesfrontend.events import RefreshRequestEvent
+from bpython.test import TEST_CONFIG
 
 ScheduledEvent = namedtuple("ScheduledEvent", ["when", "event"])
 
@@ -99,6 +103,45 @@ class TestCurtsiesPasteDetection(unittest.TestCase):
         self.assertEqual(cb.send(0), None)
         self.assertEqual(cb.send(None), "h")
         self.assertEqual(cb.send(None), None)
+
+
+class TestCurtsiesThreadOutput(unittest.TestCase):
+    def test_background_output_is_displayed_in_write_order(self):
+        pending_events = []
+        with (
+            mock.patch("bpython.curtsies.curtsies.input.Input") as input_class,
+            mock.patch("bpython.curtsies.curtsies.window.CursorAwareWindow") as window,
+        ):
+            input_class.return_value.original_stty = None
+            input_class.return_value.threadsafe_event_trigger.side_effect = (
+                lambda event: lambda: pending_events.append(event())
+            )
+            window.return_value.render_to_terminal.return_value = 0
+            repl = FullCurtsiesRepl(Config(TEST_CONFIG))
+        repl.height, repl.width = 8, 40
+
+        def write_background():
+            repl.stdout.write("first\n")
+            repl.stderr.write("second\n")
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(write_background).result(timeout=5)
+            self.assertEqual(len(pending_events), 1)
+            self.assertEqual(repl.all_logical_lines, [])
+
+            repl.stdout.write("third\n")
+            self.assertEqual(
+                [line for line, _ in repl.all_logical_lines],
+                ["first", "second", "third"],
+            )
+            repl.process_event_and_paint(pending_events.pop())
+
+            executor.submit(repl.stdout.write, "fourth\n").result(timeout=5)
+            repl.process_event_and_paint(pending_events.pop())
+            self.assertEqual(
+                [line for line, _ in repl.all_logical_lines],
+                ["first", "second", "third", "fourth"],
+            )
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import collections
 import logging
 import sys
 from collections.abc import Callable, Generator, Sequence
+from threading import Lock, current_thread
 from typing import (
     Any,
     Protocol,
@@ -64,6 +65,13 @@ class FullCurtsiesRepl(BaseRepl):
         self._interrupting_refresh_callback = (
             self.input_generator.threadsafe_event_trigger(lambda: None)
         )
+        self._output_thread = current_thread()
+        self._background_output: list[str | curtsies.FmtStr] = []
+        self._background_output_lock = Lock()
+        self._background_output_event_pending = False
+        self._request_background_output = self.input_generator.threadsafe_event_trigger(
+            events.BackgroundOutputEvent
+        )
         self._request_undo_callback = self.input_generator.event_trigger(
             events.UndoEvent
         )
@@ -113,12 +121,37 @@ class FullCurtsiesRepl(BaseRepl):
         self.window.__enter__()
         self.interrupting_refresh()
 
+    def send_to_stdouterr(self, output: str | curtsies.FmtStr) -> None:
+        if current_thread() is self._output_thread:
+            self._flush_background_output()
+            super().send_to_stdouterr(output)
+            return
+
+        with self._background_output_lock:
+            self._background_output.append(output)
+            if self._background_output_event_pending:
+                return
+            # Keep one wakeup outstanding even if the foreground drains the text.
+            self._background_output_event_pending = True
+        self._request_background_output()
+
+    def _flush_background_output(self, *, event_received: bool = False) -> None:
+        with self._background_output_lock:
+            output, self._background_output = self._background_output, []
+            if event_received:
+                self._background_output_event_pending = False
+        for text in output:
+            super().send_to_stdouterr(text)
+
     def process_event_and_paint(self, e: str | curtsies.events.Event | None) -> None:
         """If None is passed in, just paint the screen"""
         try:
-            if e is not None:
+            if isinstance(e, events.BackgroundOutputEvent):
+                self._flush_background_output(event_received=True)
+            elif e is not None:
                 self.process_event(e)
         except (SystemExitFromCodeRunner, SystemExit) as err:
+            self._flush_background_output()
             array, cursor_pos = self.paint(
                 about_to_exit=True,
                 user_quit=isinstance(err, SystemExitFromCodeRunner),

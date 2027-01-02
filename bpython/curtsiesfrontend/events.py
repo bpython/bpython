@@ -23,6 +23,10 @@ class RefreshRequestEvent(curtsies.events.Event):
         return "<RefreshRequestEvent for now>"
 
 
+class BackgroundOutputEvent(curtsies.events.Event):
+    """Notify the REPL that a background thread wrote output."""
+
+
 class ScheduledRefreshRequestEvent(curtsies.events.ScheduledEvent):
     """Request to refresh the REPL display at some point in the future
 

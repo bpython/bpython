@@ -244,7 +244,9 @@ class FakeOutput:
             errors = getattr(self._real_fileobj, "errors", None) or "strict"
             s = s.encode(encoding, errors).decode(encoding, errors)
         self.on_write(s)
-        return self.coderunner.request_from_main_context(force_refresh=True)
+        if greenlet.getcurrent() is self.coderunner.code_context:
+            return self.coderunner.request_from_main_context(force_refresh=True)
+        return None
 
     # Some applications which use curses require that sys.stdout
     # have a method called fileno. One example is pwntools. This
