@@ -113,6 +113,13 @@ class FullCurtsiesRepl(BaseRepl):
         self.window.__enter__()
         self.interrupting_refresh()
 
+    def _paint_paste_output(self) -> None:
+        self._paint_screen()
+
+    def _paint_screen(self) -> None:
+        array, cursor_pos = self.paint()
+        self.scroll_offset += self.window.render_to_terminal(array, cursor_pos)
+
     def process_event_and_paint(self, e: str | curtsies.events.Event | None) -> None:
         """If None is passed in, just paint the screen"""
         try:
@@ -127,9 +134,7 @@ class FullCurtsiesRepl(BaseRepl):
             self.scroll_offset += scrolled
             raise
         else:
-            array, cursor_pos = self.paint()
-            scrolled = self.window.render_to_terminal(array, cursor_pos)
-            self.scroll_offset += scrolled
+            self._paint_screen()
 
     def mainloop(
         self,
