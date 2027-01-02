@@ -62,6 +62,14 @@ class TestInspection(unittest.TestCase):
         defaults = inspection.getfuncprops("spam", spam).argspec.defaults
         self.assertEqual(repr(defaults[0]), '"foo, bar"')
 
+    def test_parsekeywordpairs_whitespace_string(self):
+        def spam(sep=" ", *, indent="  "):
+            pass
+
+        argspec = inspection.getfuncprops("spam", spam).argspec
+        self.assertEqual(repr(argspec.defaults), '[" "]')
+        self.assertEqual(repr(argspec.kwonly_defaults), "{'indent': \"  \"}")
+
     def test_parsekeywordpairs_multiple_keywords(self):
         def spam(eggs=23, foobar="yay"):
             pass
@@ -93,6 +101,31 @@ class TestInspection(unittest.TestCase):
         self.assertEqual(argspec.args, ["eggs", "foo"])
         self.assertEqual(repr(argspec.defaults), "[23]")
         self.assertEqual(repr(argspec.kwonly_defaults), "{'bar': \"# yay\"}")
+
+    def test_parsekeywordpairs_expressions(self):
+        # fmt: off
+        def spam(a=lambda x, y=1: (x, y), b: bool=not  None, c = 1 if True else 2, \
+                 d=3 \
+                 , e=[lambda: 1,  2], *, f=lambda: lambda z: z, g: int = 4
+                 == 5):
+            pass
+        # fmt: on
+
+        argspec = inspection.getfuncprops("spam", spam).argspec
+        self.assertEqual(
+            list(map(repr, argspec.defaults)),
+            [
+                "lambda x, y=1: (x, y)",
+                "not None",
+                "1 if True else 2",
+                "3",
+                "[lambda: 1,  2]",
+            ],
+        )
+        self.assertEqual(
+            {name: repr(value) for name, value in argspec.kwonly_defaults.items()},
+            {"f": "lambda: lambda z: z", "g": "4 == 5"},
+        )
 
     def test_get_encoding_ascii(self):
         self.assertEqual(inspection.get_encoding(encoding_ascii), "ascii")
