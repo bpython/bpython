@@ -102,6 +102,12 @@ class TestInterpreter(unittest.TestCase):
         self.assertIn("name 'gfunc' is not defined", a)
         self.assertIn("NameErro", a)
 
+    def test_traceback_message_with_end_of_transmission(self):
+        # \x04 is also used to mark the end of a colored string
+        i = Interpreter()
+        i.runsource(r'raise ValueError("a\x04b")')
+        self.assertTrue(plain("").join(i.a).s.endswith("ValueError: a\x04b\n"))
+
     def test_getsource_works_on_interactively_defined_functions(self):
         source = "def foo(x):\n    return x + 1\n"
         i = interpreter.Interp()
